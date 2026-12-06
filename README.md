@@ -26,11 +26,9 @@ A person browses and searches found-item listings, filters by category, location
 
 The finder and claimant agree on a future handover at a public location. Both parties confirm completion before the listing is marked returned. Find-X records the reunion for both participants and sends in-app notifications, subject to each user's notification preference.
 
-## Ownership verification and safety
+## Moderation and administration
 
-Public listings must not contain secrets that make false claims easy. Private evidence may include receipts, serial numbers or IMEI, distinctive marks, pre-loss photographs, or other non-public knowledge. Evidence is stored separately from public item listings and is only returned to the authenticated claimant and the associated finder reviewing the claim.
-
-The finder can approve or reject a pending claim. Approval opens a private conversation visible only to the finder and claimant. Messages and claim evidence are never included in public listing responses.
+Users can report suspicious or inappropriate listings. Administrators can review reports and pending claims, hide or restore listings, suspend or reactivate accounts, and inspect an audit trail. Admin privileges are never granted through public registration: promote an existing trusted account from the deployment environment with `python -m app.scripts.promote_admin admin@example.com`.
 
 ## Development roadmap
 
@@ -42,8 +40,8 @@ Implementation is delivered in feature branches. Each batch is tested and review
 4. Public discovery search API — complete; frontend discovery feed remains outstanding.
 5. Account authentication and private ownership claims — complete.
 6. Secure messaging and safe handover — complete.
-7. User profiles, notifications, and successful reunions — in progress.
-8. Admin dashboard, moderation, and security hardening.
+7. User profiles, notifications, and successful reunions — complete.
+8. Admin dashboard, moderation, and security hardening — in progress.
 9. End-to-end testing and deployment.
 
 ## Backend development
@@ -61,19 +59,23 @@ The default local database is SQLite at `./foundx.db`. Set `DATABASE_URL` for an
 
 - `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`: account access and profile preferences.
 - `POST /items`: create a lost or found report; authentication required and the listing is linked to its finder.
-- `GET /items`: browse active listings with type, category, location, text, date-range, sorting, and pagination filters.
+- `GET /items`: browse active, visible listings with type, category, location, text, date-range, sorting, and pagination filters.
 - `GET /items/facets`: retrieve active lost/found counts and category/location filter options.
-- `GET /items/{item_id}`: retrieve an active public listing.
+- `GET /items/{item_id}`: retrieve an active, visible public listing.
 - `POST /items/{item_id}/media`: upload supported listing media; only the listing owner may upload.
 - `POST /claims`, `GET /claims/me`: submit and view private ownership claims.
 - `POST /claims/{claim_id}/decision`: the associated finder approves or rejects a claim.
-- `GET /conversations`, `GET /conversations/{id}`: list or view conversations for their participants.
-- `GET /conversations/{id}/messages`, `POST /conversations/{id}/messages`: participant-only private messaging.
-- `PUT /conversations/{id}/handover`: propose a future handover at a public location.
-- `POST /conversations/{id}/handover/confirm`: each party confirms; the item is marked returned only after both confirmations.
+- `GET /conversations`, `GET /conversations/{id}`, `GET/POST /conversations/{id}/messages`: participant-only private messaging.
+- `PUT /conversations/{id}/handover`, `POST /conversations/{id}/handover/confirm`: propose and mutually confirm safe handover.
 - `GET /notifications/me`, `POST /notifications/{id}/read`, `POST /notifications/read-all`: private in-app notification inbox.
 - `GET /reunions/me`: successful reunions involving the signed-in user.
+- `POST /reports`, `GET /reports/me`: authenticated listing reports and report history.
+- `GET /admin/overview`, `GET /admin/users`, `PATCH /admin/users/{id}/status`: admin overview and account moderation.
+- `GET /admin/claims/pending`, `POST /admin/claims/{id}/decision`: administrator claim review.
+- `GET /admin/reports`, `POST /admin/reports/{id}/decision`: report moderation.
+- `PATCH /admin/items/{id}/visibility`: hide or restore a listing.
+- `GET /admin/audit-logs`: administrator audit history.
 
 ## Important production gaps
 
-Email verification, password reset, rate limiting, account lockout, secure private evidence attachments, malware scanning, private object storage, database migrations, durable backups, and the frontend experience are not yet complete. The current media storage is local disk and is not production-ready for untrusted public traffic.
+Email verification, password reset, distributed rate limiting, secure private evidence attachments, malware scanning, private object storage, database migrations, durable backups, and the frontend experience are not yet complete. The current media storage is local disk and is not production-ready for untrusted public traffic. Apply rate limits at the API gateway/reverse proxy before public deployment.

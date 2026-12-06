@@ -20,7 +20,7 @@ def create_claim(
     current_user: User = Depends(get_current_user),
 ):
     item = db.get(Item, payload.item_id)
-    if item is None or item.status != "active":
+    if item is None or item.status != "active" or item.is_hidden:
         raise HTTPException(status_code=404, detail="Active item listing not found.")
     if item.item_type != "found" or item.owner_id is None:
         raise HTTPException(
@@ -80,16 +80,11 @@ def decide_claim(
     claim.status = payload.decision
     conversation_id = None
     if payload.decision == "approved":
-        conversation = db.scalar(
-            select(Conversation).where(Conversation.claim_id == claim.id)
-        )
+        conversation = db.scalar(select(Conversation).where(Conversation.claim_id == claim.id))
         if conversation is None:
             conversation = Conversation(
-                claim_id=claim.id,
-                item_id=item.id,
-                claimant_id=claim.claimant_id,
-                finder_id=current_user.id,
-                status="open",
+                claim_id=claim.id, item_id=item.id, claimant_id=claim.claimant_id,
+                finder_id=current_user.id, status="open",
             )
             db.add(conversation)
             db.flush()
