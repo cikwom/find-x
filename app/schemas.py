@@ -47,3 +47,16 @@ class ItemList(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class FacetCount(BaseModel):
+    value: str
+    count: int
+
+
+class ItemFacets(BaseModel):
+    total_active: int
+    lost_count: int
+    found_count: int
+    categories: list[FacetCount]
+    locations: list[FacetCount]
