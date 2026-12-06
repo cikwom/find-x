@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -60,3 +60,66 @@ class ItemFacets(BaseModel):
     found_count: int
     categories: list[FacetCount]
     locations: list[FacetCount]
+
+
+class UserCreate(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    display_name: str = Field(min_length=2, max_length=80)
+    password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalise_email(cls, value: str) -> str:
+        value = value.strip().lower()
+        if "@" not in value or value.startswith("@") or value.endswith("@"):
+            raise ValueError("Enter a valid email address.")
+        return value
+
+    @field_validator("display_name")
+    @classmethod
+    def clean_display_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Display name cannot be blank.")
+        return value
+
+
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    display_name: str
+
+
+class TokenRead(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+
+
+class ClaimCreate(BaseModel):
+    item_id: int = Field(gt=0)
+    evidence_type: Literal[
+        "receipt", "serial_number", "distinctive_features", "pre_loss_photo", "other"
+    ]
+    evidence_details: str = Field(min_length=20, max_length=4000)
+
+    @field_validator("evidence_details")
+    @classmethod
+    def clean_evidence(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 20:
+            raise ValueError("Please provide at least 20 characters of ownership evidence.")
+        return value
+
+
+class ClaimRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_id: int
+    claimant_id: int
+    evidence_type: str
+    evidence_details: str
+    status: Literal["pending", "approved", "rejected", "needs_more_info"]
+    created_at: datetime
