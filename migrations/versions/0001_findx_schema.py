@@ -1,9 +1,4 @@
-"""Create missing Find-X tables and add columns introduced after the initial release.
-
-This baseline is safe for both an empty database and an existing create_all-based
-installation: missing tables are created from current metadata, while missing
-columns on existing users/items tables are added conditionally.
-"""
+"""Create missing Find-X tables and add columns introduced after the initial release."""
 
 from alembic import op
 import sqlalchemy as sa
@@ -27,11 +22,14 @@ def _add_column_if_missing(table_name: str, column: sa.Column) -> None:
     if column.name in existing:
         return
 
-    if bind.dialect.name == "sqlite" and column.foreign_keys:
-        # SQLite cannot ALTER a table to add a standalone FK constraint.
-        # Batch mode rebuilds the table while preserving its existing rows.
+    if bind.dialect.name == "sqlite" and table_name == "items" and column.name == "owner_id":
+        # SQLite needs a named FK constraint when rebuilding a legacy table.
         with op.batch_alter_table(table_name, recreate="always") as batch_op:
-            batch_op.add_column(column)
+            batch_op.add_column(sa.Column("owner_id", sa.Integer(), nullable=True))
+            batch_op.create_foreign_key(
+                "fk_items_owner_id_users", "users", ["owner_id"], ["id"],
+                ondelete="SET NULL",
+            )
     else:
         op.add_column(table_name, column)
 
@@ -63,6 +61,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Deliberately non-destructive: this migration may be applied as a baseline
-    # to an existing database containing user data and production listings.
+    # Non-destructive baseline: existing production user data and listings are retained.
     pass
