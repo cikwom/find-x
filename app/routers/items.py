@@ -5,8 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.auth import get_current_user
 from app.database import SessionLocal
 from app.models.item import Item
+from app.models.user import User
 from app.schemas import ItemCreate, ItemFacets, ItemList, ItemRead
 
 router = APIRouter(prefix="/items", tags=["Items"])
@@ -21,8 +23,12 @@ def get_db():
 
 
 @router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)
-def create_item(payload: ItemCreate, db: Session = Depends(get_db)):
-    item = Item(**payload.model_dump(), status="active")
+def create_item(
+    payload: ItemCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    item = Item(**payload.model_dump(), status="active", owner_id=current_user.id)
     db.add(item)
     db.commit()
     db.refresh(item)
@@ -40,7 +46,6 @@ def discovery_facets(db: Session = Depends(get_db)):
     found = db.scalar(
         select(func.count()).select_from(Item).where(active, Item.item_type == "found")
     ) or 0
-
     categories = db.execute(
         select(Item.category, func.count(Item.id))
         .where(active)
@@ -54,7 +59,6 @@ def discovery_facets(db: Session = Depends(get_db)):
         .order_by(func.count(Item.id).desc(), func.lower(Item.location))
         .limit(30)
     ).all()
-
     return ItemFacets(
         total_active=total,
         lost_count=lost,
@@ -87,33 +91,25 @@ def list_items(
         filters.append(Item.location.ilike(f"%{location.strip()}%"))
     if q:
         term = f"%{q.strip()}%"
-        filters.append(
-            or_(
-                Item.name.ilike(term),
-                Item.description.ilike(term),
-                Item.category.ilike(term),
-                Item.location.ilike(term),
-            )
-        )
+        filters.append(or_(
+            Item.name.ilike(term),
+            Item.description.ilike(term),
+            Item.category.ilike(term),
+            Item.location.ilike(term),
+        ))
     if date_from:
         filters.append(Item.date_reported >= date_from)
     if date_to:
         filters.append(Item.date_reported <= date_to)
     if date_from and date_to and date_from > date_to:
-        raise HTTPException(
-            status_code=422,
-            detail="date_from must be on or before date_to.",
-        )
+        raise HTTPException(status_code=422, detail="date_from must be on or before date_to.")
 
     total = db.scalar(select(func.count()).select_from(Item).where(*filters)) or 0
     sort_column = Item.name if sort_by == "name" else Item.date_reported
     ordering = sort_column.asc() if sort_order == "asc" else sort_column.desc()
     statement = (
-        select(Item)
-        .where(*filters)
-        .order_by(ordering, Item.id.desc())
-        .limit(limit)
-        .offset(offset)
+        select(Item).where(*filters).order_by(ordering, Item.id.desc())
+        .limit(limit).offset(offset)
     )
     return ItemList(items=list(db.scalars(statement)), total=total, limit=limit, offset=offset)
 

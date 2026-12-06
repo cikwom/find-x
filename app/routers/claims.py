@@ -4,9 +4,10 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, get_db
 from app.models.claim import Claim
+from app.models.conversation import Conversation
 from app.models.item import Item
 from app.models.user import User
-from app.schemas import ClaimCreate, ClaimRead
+from app.schemas import ClaimCreate, ClaimDecision, ClaimRead
 
 router = APIRouter(prefix="/claims", tags=["Private ownership claims"])
 
@@ -20,13 +21,18 @@ def create_claim(
     item = db.get(Item, payload.item_id)
     if item is None or item.status != "active":
         raise HTTPException(status_code=404, detail="Active item listing not found.")
-
-    existing = db.scalar(
-        select(Claim).where(
-            Claim.item_id == payload.item_id,
-            Claim.claimant_id == current_user.id,
+    if item.item_type != "found" or item.owner_id is None:
+        raise HTTPException(
+            status_code=409,
+            detail="This found listing is not linked to a finder who can review claims.",
         )
-    )
+    if item.owner_id == current_user.id:
+        raise HTTPException(status_code=403, detail="You cannot claim an item you reported.")
+
+    existing = db.scalar(select(Claim).where(
+        Claim.item_id == payload.item_id,
+        Claim.claimant_id == current_user.id,
+    ))
     if existing:
         raise HTTPException(status_code=409, detail="You have already submitted a claim for this item.")
 
@@ -48,10 +54,41 @@ def my_claims(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return list(
-        db.scalars(
-            select(Claim)
-            .where(Claim.claimant_id == current_user.id)
-            .order_by(Claim.created_at.desc(), Claim.id.desc())
+    return list(db.scalars(
+        select(Claim).where(Claim.claimant_id == current_user.id)
+        .order_by(Claim.created_at.desc(), Claim.id.desc())
+    ))
+
+
+@router.post("/{claim_id}/decision", response_model=ClaimRead)
+def decide_claim(
+    claim_id: int,
+    payload: ClaimDecision,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    claim = db.get(Claim, claim_id)
+    if claim is None:
+        raise HTTPException(status_code=404, detail="Claim not found.")
+    item = db.get(Item, claim.item_id)
+    if item is None or item.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the listing's finder can review this claim.")
+    if claim.status != "pending":
+        raise HTTPException(status_code=409, detail="This claim has already been reviewed.")
+
+    claim.status = payload.decision
+    if payload.decision == "approved":
+        conversation = db.scalar(
+            select(Conversation).where(Conversation.claim_id == claim.id)
         )
-    )
+        if conversation is None:
+            db.add(Conversation(
+                claim_id=claim.id,
+                item_id=item.id,
+                claimant_id=claim.claimant_id,
+                finder_id=current_user.id,
+                status="open",
+            ))
+    db.commit()
+    db.refresh(claim)
+    return claim

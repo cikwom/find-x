@@ -7,7 +7,8 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base
 from app.main import app
-from app.routers.items import get_db
+from app.auth import get_db as get_auth_db
+from app.routers.items import get_db as get_items_db
 
 engine = create_engine(
     "sqlite://",
@@ -40,8 +41,21 @@ def make_client():
         finally:
             db.close()
 
-    app.dependency_overrides[get_db] = override_get_db
-    return TestClient(app)
+    app.dependency_overrides[get_auth_db] = override_get_db
+    app.dependency_overrides[get_items_db] = override_get_db
+    client = TestClient(app)
+    registered = client.post("/auth/register", json={
+        "email": "discovery@example.com",
+        "display_name": "Discovery Reporter",
+        "password": "a-long-test-password",
+    })
+    assert registered.status_code == 201
+    login = client.post("/auth/login", data={
+        "username": "discovery@example.com",
+        "password": "a-long-test-password",
+    })
+    client.headers.update({"Authorization": f"Bearer {login.json()['access_token']}"})
+    return client
 
 
 def test_search_matches_category_and_location():

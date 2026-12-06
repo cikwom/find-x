@@ -123,3 +123,71 @@ class ClaimRead(BaseModel):
     evidence_details: str
     status: Literal["pending", "approved", "rejected", "needs_more_info"]
     created_at: datetime
+
+
+class ClaimDecision(BaseModel):
+    decision: Literal["approved", "rejected"]
+
+
+class MessageCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("body")
+    @classmethod
+    def clean_message(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Message cannot be blank.")
+        return value
+
+
+class MessageRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    conversation_id: int
+    sender_id: int
+    body: str
+    created_at: datetime
+
+
+class ConversationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    claim_id: int
+    item_id: int
+    claimant_id: int
+    finder_id: int
+    status: Literal["open", "handover_proposed", "completed"]
+    handover_location: str | None
+    handover_at: datetime | None
+    claimant_confirmed: bool
+    finder_confirmed: bool
+    created_at: datetime
+
+
+class HandoverProposal(BaseModel):
+    handover_location: str = Field(min_length=5, max_length=200)
+    handover_at: datetime
+
+    @field_validator("handover_location")
+    @classmethod
+    def clean_location(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Choose a public handover location.")
+        return value
+
+    @field_validator("handover_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Handover time must include a timezone.")
+        return value
+
+
+class HandoverConfirmRead(BaseModel):
+    conversation: ConversationRead
+    completed: bool
+    message: str

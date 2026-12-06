@@ -5,9 +5,11 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.auth import get_current_user
 from app.database import SessionLocal
 from app.models.item import Item
 from app.models.media import ItemMedia
+from app.models.user import User
 
 router = APIRouter(prefix="/items/{item_id}/media", tags=["Item media"])
 
@@ -59,10 +61,13 @@ async def upload_item_media(
     item_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     item = db.get(Item, item_id)
     if item is None or item.status != "active":
         raise HTTPException(status_code=404, detail="Active item listing not found.")
+    if item.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the listing owner can upload its media.")
 
     content_type = (file.content_type or "").lower()
     if content_type not in ALLOWED_TYPES:
