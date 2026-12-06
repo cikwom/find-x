@@ -1,4 +1,4 @@
-name: Backend tests
+name: Find-X checks
 
 on:
   push:
@@ -19,7 +19,26 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
-      - name: Install dependencies
+      - name: Install backend dependencies
         run: python -m pip install -r requirements.txt
-      - name: Run tests
+      - name: Run backend and migration tests
         run: python -m pytest -q
+
+  frontend-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install frontend dependencies
+        run: npm install
+      - name: Run frontend tests
+        run: npm test
+      - name: Build frontend
+        run: npm run build

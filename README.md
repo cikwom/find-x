@@ -16,7 +16,7 @@ Find-X is a privacy-conscious lost-and-found platform. It helps people report mi
 
 ### I Found Something
 
-A signed-in finder reports an item, adds media, describes it, chooses a category, enters where and when it was found, and publishes the listing. The account is associated with the listing so the finder can review ownership claims and manage media uploads.
+A signed-in finder reports an item, adds photos or a short video from a camera or gallery, describes it, chooses a category, enters where and when it was found, and publishes the listing. The account is associated with the listing so the finder can review ownership claims and manage media uploads.
 
 ### I Lost Something
 
@@ -32,50 +32,64 @@ Users can report suspicious or inappropriate listings. Administrators can review
 
 ## Development roadmap
 
-Implementation is delivered in feature branches. Each batch is tested and reviewed before merge.
-
 1. Repository cleanup and backend foundation — complete.
 2. Lost-item and found-item reporting — complete.
-3. Backend camera/gallery media upload foundation — complete; frontend capture and previews remain outstanding.
-4. Public discovery search API — complete; frontend discovery feed remains outstanding.
+3. Backend media upload foundation — complete; camera/gallery interface and previews are now included in the web app.
+4. Public discovery search API — complete; public feed and search UI are now included in the web app.
 5. Account authentication and private ownership claims — complete.
 6. Secure messaging and safe handover — complete.
 7. User profiles, notifications, and successful reunions — complete.
-8. Admin dashboard, moderation, and security hardening — in progress.
-9. End-to-end testing and deployment.
+8. Admin dashboard API, moderation, and audit controls — complete; a full admin workspace and further security hardening remain future improvements.
+9. Frontend, migrations, integration tests, and deployment readiness — in progress.
 
-## Backend development
+## Technology
 
-- Python 3.12+
-- Install: `python -m pip install -r requirements.txt`
-- Run: `uvicorn app.main:app --reload`
-- API docs: `/docs`
-- Health: `/health`
-- Tests: `pytest`
+- Backend: Python 3.12+, FastAPI, SQLAlchemy, Alembic, PostgreSQL or SQLite
+- Frontend: React, TypeScript, Vite
+- Tests: pytest, Vitest, React Testing Library
+- Deployment: Docker, Docker Compose, Nginx, PostgreSQL
 
-The default local database is SQLite at `./foundx.db`. Set `DATABASE_URL` for another SQLAlchemy-supported database. Set a long, random `SECRET_KEY` in every deployed environment. If it is omitted, a process-local development key is generated and tokens become invalid when the process restarts. Database schema changes currently use SQLAlchemy table creation; production migrations must be added before deployment.
+## Local full-stack development
 
-## Current API capabilities
+1. Copy `.env.example` to `.env` and set a long random `SECRET_KEY`.
+2. Install backend packages: `python -m pip install -r requirements.txt`.
+3. Apply migrations: `alembic upgrade head`.
+4. Start the API: `uvicorn app.main:app --reload`.
+5. In another terminal, run `cd frontend`, `npm install`, then `npm run dev`.
+6. Open `http://localhost:5173`. The Vite development server proxies `/api` to `http://127.0.0.1:8000`.
+
+The frontend stores its bearer token in session storage and clears it when the session is signed out. Set `VITE_API_URL` to the public API origin when the frontend and backend are hosted separately; leave it blank for the same-origin proxy setup.
+
+## Docker deployment
+
+1. Copy `.env.example` to `.env`.
+2. Replace `POSTGRES_PASSWORD` and `SECRET_KEY` with strong, unique values.
+3. Run `docker compose up --build -d`.
+4. Open `http://localhost:8080`.
+
+PostgreSQL data and uploaded listing media are persisted in Docker volumes. The backend container runs `alembic upgrade head` before starting FastAPI. The database is not exposed on a public host port.
+
+For public deployment, terminate HTTPS at a trusted reverse proxy/load balancer, restrict database network access, use managed backups and restore drills, set the correct `FRONTEND_ORIGINS`, and configure rate limiting and upload scanning. Do not expose the database port publicly.
+
+## API capabilities
 
 - `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`: account access and profile preferences.
-- `POST /items`: create a lost or found report; authentication required and the listing is linked to its finder.
-- `GET /items`: browse active, visible listings with type, category, location, text, date-range, sorting, and pagination filters.
-- `GET /items/facets`: retrieve active lost/found counts and category/location filter options.
-- `GET /items/{item_id}`: retrieve an active, visible public listing.
-- `POST /items/{item_id}/media`: upload supported listing media; only the listing owner may upload.
-- `POST /claims`, `GET /claims/me`: submit and view private ownership claims.
-- `POST /claims/{claim_id}/decision`: the associated finder approves or rejects a claim.
-- `GET /conversations`, `GET /conversations/{id}`, `GET/POST /conversations/{id}/messages`: participant-only private messaging.
-- `PUT /conversations/{id}/handover`, `POST /conversations/{id}/handover/confirm`: propose and mutually confirm safe handover.
-- `GET /notifications/me`, `POST /notifications/{id}/read`, `POST /notifications/read-all`: private in-app notification inbox.
-- `GET /reunions/me`: successful reunions involving the signed-in user.
-- `POST /reports`, `GET /reports/me`: authenticated listing reports and report history.
-- `GET /admin/overview`, `GET /admin/users`, `PATCH /admin/users/{id}/status`: admin overview and account moderation.
-- `GET /admin/claims/pending`, `POST /admin/claims/{id}/decision`: administrator claim review.
-- `GET /admin/reports`, `POST /admin/reports/{id}/decision`: report moderation.
-- `PATCH /admin/items/{id}/visibility`: hide or restore a listing.
-- `GET /admin/audit-logs`: administrator audit history.
+- `POST /items`, `GET /items`, `GET /items/facets`, `GET /items/{id}`: reporting and public discovery.
+- `POST /items/{id}/media`: owner-only image/video uploads.
+- `POST /claims`, `GET /claims/me`, `POST /claims/{id}/decision`: private ownership evidence and finder review.
+- `GET/POST /conversations`, `GET/POST /conversations/{id}/messages`: participant-only messaging.
+- `PUT /conversations/{id}/handover`, `POST /conversations/{id}/handover/confirm`: mutual handover.
+- `GET /notifications/me`, `POST /notifications/{id}/read`, `POST /notifications/read-all`: private in-app notifications.
+- `GET /reunions/me`: reunion history.
+- `POST /reports`, `GET /reports/me`: listing abuse reports.
+- `/admin/*`: administrator overview, user controls, claim/report review, item visibility, and audit logs.
 
-## Important production gaps
+## Database and security notes
 
-Email verification, password reset, distributed rate limiting, secure private evidence attachments, malware scanning, private object storage, database migrations, durable backups, and the frontend experience are not yet complete. The current media storage is local disk and is not production-ready for untrusted public traffic. Apply rate limits at the API gateway/reverse proxy before public deployment.
+Use `alembic upgrade head` for schema changes. The baseline migration creates missing tables and adds columns introduced during development to an existing `create_all` database. Review and back up an existing production database before applying any migration. The API does not automatically create tables at startup.
+
+Passwords are hashed with Argon2 and access tokens expire. Set a strong persistent `SECRET_KEY` in every deployed environment. Admin accounts must be promoted through a trusted operator shell. The current in-app notification preference does not enable email/SMS delivery.
+
+## Remaining production work
+
+Email verification, password reset, distributed rate limiting, secure private evidence attachments, malware scanning, private object storage, production monitoring, backup/restore drills, and independent security testing remain outstanding. Local disk media storage is not sufficient for production scale or private evidence. The current migration baseline should be reviewed against any real production database before rollout.
