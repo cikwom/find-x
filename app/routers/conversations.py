@@ -8,7 +8,9 @@ from app.auth import get_current_user, get_db
 from app.models.conversation import Conversation
 from app.models.item import Item
 from app.models.message import ConversationMessage
+from app.models.reunion import Reunion
 from app.models.user import User
+from app.notifications import create_notification
 from app.schemas import (
     ConversationRead,
     HandoverConfirmRead,
@@ -82,7 +84,21 @@ def send_message(
         sender_id=current_user.id,
         body=payload.body,
     )
+    recipient_id = (
+        conversation.finder_id
+        if current_user.id == conversation.claimant_id
+        else conversation.claimant_id
+    )
     db.add(message)
+    create_notification(
+        db=db,
+        user_id=recipient_id,
+        kind="new_message",
+        title="You have a new Find-X message",
+        body="There is a new private message about an item claim.",
+        item_id=conversation.item_id,
+        conversation_id=conversation.id,
+    )
     db.commit()
     db.refresh(message)
     return message
@@ -131,6 +147,27 @@ def confirm_handover(
         item = db.get(Item, conversation.item_id)
         if item is not None:
             item.status = "resolved"
+            reunion = db.scalar(select(Reunion).where(Reunion.item_id == item.id))
+            if reunion is None:
+                db.add(Reunion(
+                    item_id=item.id,
+                    claim_id=conversation.claim_id,
+                    finder_id=conversation.finder_id,
+                    claimant_id=conversation.claimant_id,
+                    item_name=item.name,
+                    handover_location=conversation.handover_location or item.location,
+                ))
+            for recipient_id in (conversation.claimant_id, conversation.finder_id):
+                create_notification(
+                    db=db,
+                    user_id=recipient_id,
+                    kind="reunion_completed",
+                    title="A successful Find-X reunion!",
+                    body="Both parties confirmed the handover. This item has been marked as returned.",
+                    item_id=item.id,
+                    conversation_id=conversation.id,
+                )
+
     db.commit()
     db.refresh(conversation)
     return HandoverConfirmRead(

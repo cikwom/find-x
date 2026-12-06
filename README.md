@@ -22,11 +22,15 @@ A signed-in finder reports an item, adds media, describes it, chooses a category
 
 A person browses and searches found-item listings, filters by category, location, and date, opens a likely match, and submits private ownership evidence. If the finder approves the claim, a private conversation opens for messages and handover planning.
 
-## Ownership verification and safe handover
+### Reunions
+
+The finder and claimant agree on a future handover at a public location. Both parties confirm completion before the listing is marked returned. Find-X records the reunion for both participants and sends in-app notifications, subject to each user's notification preference.
+
+## Ownership verification and safety
 
 Public listings must not contain secrets that make false claims easy. Private evidence may include receipts, serial numbers or IMEI, distinctive marks, pre-loss photographs, or other non-public knowledge. Evidence is stored separately from public item listings and is only returned to the authenticated claimant and the associated finder reviewing the claim.
 
-The finder can approve or reject a pending claim. Approval opens a private conversation visible only to the finder and claimant. Either participant can propose a future handover at a public location. Both parties must confirm before the listing is marked returned. Messages and claim evidence are never included in public listing responses.
+The finder can approve or reject a pending claim. Approval opens a private conversation visible only to the finder and claimant. Messages and claim evidence are never included in public listing responses.
 
 ## Development roadmap
 
@@ -37,8 +41,8 @@ Implementation is delivered in feature branches. Each batch is tested and review
 3. Backend camera/gallery media upload foundation — complete; frontend capture and previews remain outstanding.
 4. Public discovery search API — complete; frontend discovery feed remains outstanding.
 5. Account authentication and private ownership claims — complete.
-6. Secure messaging and safe handover — in progress.
-7. User profiles, notifications, and successful reunions.
+6. Secure messaging and safe handover — complete.
+7. User profiles, notifications, and successful reunions — in progress.
 8. Admin dashboard, moderation, and security hardening.
 9. End-to-end testing and deployment.
 
@@ -55,7 +59,7 @@ The default local database is SQLite at `./foundx.db`. Set `DATABASE_URL` for an
 
 ## Current API capabilities
 
-- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`: account registration, login, and current-user profile.
+- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`: account access and profile preferences.
 - `POST /items`: create a lost or found report; authentication required and the listing is linked to its finder.
 - `GET /items`: browse active listings with type, category, location, text, date-range, sorting, and pagination filters.
 - `GET /items/facets`: retrieve active lost/found counts and category/location filter options.
@@ -67,6 +71,8 @@ The default local database is SQLite at `./foundx.db`. Set `DATABASE_URL` for an
 - `GET /conversations/{id}/messages`, `POST /conversations/{id}/messages`: participant-only private messaging.
 - `PUT /conversations/{id}/handover`: propose a future handover at a public location.
 - `POST /conversations/{id}/handover/confirm`: each party confirms; the item is marked returned only after both confirmations.
+- `GET /notifications/me`, `POST /notifications/{id}/read`, `POST /notifications/read-all`: private in-app notification inbox.
+- `GET /reunions/me`: successful reunions involving the signed-in user.
 
 ## Important production gaps
 
