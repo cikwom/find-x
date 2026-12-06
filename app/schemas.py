@@ -243,3 +243,78 @@ class ReunionRead(BaseModel):
     item_name: str
     handover_location: str
     completed_at: datetime
+
+
+class AbuseReportCreate(BaseModel):
+    item_id: int = Field(gt=0)
+    reason: Literal["spam", "scam", "false_claim", "inappropriate", "unsafe", "other"]
+    details: str = Field(min_length=10, max_length=2000)
+
+    @field_validator("details")
+    @classmethod
+    def clean_report_details(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 10:
+            raise ValueError("Please explain the report in at least 10 characters.")
+        return value
+
+
+class AbuseReportRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_id: int
+    reporter_id: int
+    reason: str
+    details: str
+    status: str
+    resolution_note: str | None
+    reviewed_by: int | None
+    reviewed_at: datetime | None
+    created_at: datetime
+
+
+class ReportDecision(BaseModel):
+    action: Literal["dismiss", "hide_item"]
+    resolution_note: str | None = Field(default=None, max_length=1000)
+
+
+class AdminUserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    display_name: str
+    role: str
+    is_active: bool
+    created_at: datetime
+
+
+class UserStatusUpdate(BaseModel):
+    is_active: bool
+
+
+class ItemVisibilityUpdate(BaseModel):
+    hidden: bool
+
+
+class AuditLogRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor_id: int | None
+    action: str
+    entity_type: str
+    entity_id: int
+    details: str
+    created_at: datetime
+
+
+class AdminOverview(BaseModel):
+    active_items: int
+    hidden_items: int
+    resolved_items: int
+    pending_claims: int
+    pending_reports: int
+    active_users: int
+    suspended_users: int

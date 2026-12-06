@@ -64,7 +64,7 @@ async def upload_item_media(
     current_user: User = Depends(get_current_user),
 ):
     item = db.get(Item, item_id)
-    if item is None or item.status != "active":
+    if item is None or item.status != "active" or item.is_hidden:
         raise HTTPException(status_code=404, detail="Active item listing not found.")
     if item.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Only the listing owner can upload its media.")

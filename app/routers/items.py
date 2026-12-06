@@ -38,23 +38,23 @@ def create_item(
 @router.get("/facets", response_model=ItemFacets)
 def discovery_facets(db: Session = Depends(get_db)):
     """Return public filter options and active lost/found counts."""
-    active = Item.status == "active"
-    total = db.scalar(select(func.count()).select_from(Item).where(active)) or 0
+    active = (Item.status == "active", Item.is_hidden.is_(False))
+    total = db.scalar(select(func.count()).select_from(Item).where(*active)) or 0
     lost = db.scalar(
-        select(func.count()).select_from(Item).where(active, Item.item_type == "lost")
+        select(func.count()).select_from(Item).where(*active, Item.item_type == "lost")
     ) or 0
     found = db.scalar(
-        select(func.count()).select_from(Item).where(active, Item.item_type == "found")
+        select(func.count()).select_from(Item).where(*active, Item.item_type == "found")
     ) or 0
     categories = db.execute(
         select(Item.category, func.count(Item.id))
-        .where(active)
+        .where(*active)
         .group_by(Item.category)
         .order_by(func.lower(Item.category))
     ).all()
     locations = db.execute(
         select(Item.location, func.count(Item.id))
-        .where(active)
+        .where(*active)
         .group_by(Item.location)
         .order_by(func.count(Item.id).desc(), func.lower(Item.location))
         .limit(30)
@@ -82,7 +82,7 @@ def list_items(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ):
-    filters = [Item.status == "active"]
+    filters = [Item.status == "active", Item.is_hidden.is_(False)]
     if item_type:
         filters.append(Item.item_type == item_type)
     if category:
@@ -117,6 +117,6 @@ def list_items(
 @router.get("/{item_id}", response_model=ItemRead)
 def get_item(item_id: int, db: Session = Depends(get_db)):
     item = db.get(Item, item_id)
-    if item is None or item.status != "active":
+    if item is None or item.status != "active" or item.is_hidden:
         raise HTTPException(status_code=404, detail="Item listing not found.")
     return item
