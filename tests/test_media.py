@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.auth import get_db as get_auth_db
 from app.database import Base
 from app.main import app
 from app.routers.items import get_db as get_items_db
@@ -32,9 +33,20 @@ def client(tmp_path, monkeypatch):
         finally:
             db.close()
 
+    app.dependency_overrides[get_auth_db] = override_get_db
     app.dependency_overrides[get_items_db] = override_get_db
     app.dependency_overrides[get_media_db] = override_get_db
     with TestClient(app) as test_client:
+        test_client.post("/auth/register", json={
+            "email": "media-owner@example.com",
+            "display_name": "Media Owner",
+            "password": "a-long-test-password",
+        })
+        login = test_client.post("/auth/login", data={
+            "username": "media-owner@example.com",
+            "password": "a-long-test-password",
+        })
+        test_client.headers.update({"Authorization": f"Bearer {login.json()['access_token']}"})
         yield test_client
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
@@ -49,6 +61,7 @@ def create_item(client):
         "date_reported": date.today().isoformat(),
         "item_type": "found",
     })
+    assert response.status_code == 201
     return response.json()["id"]
 
 
@@ -101,3 +114,22 @@ def test_rejects_oversized_image(client):
         files={"file": ("large.jpg", content, "image/jpeg")},
     )
     assert response.status_code == 413
+
+
+def test_another_account_cannot_upload_to_listing(client):
+    item_id = create_item(client)
+    client.post("/auth/register", json={
+        "email": "other-media@example.com",
+        "display_name": "Other User",
+        "password": "another-long-password",
+    })
+    login = client.post("/auth/login", data={
+        "username": "other-media@example.com",
+        "password": "another-long-password",
+    })
+    response = client.post(
+        f"/items/{item_id}/media",
+        headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+        files={"file": ("wallet.jpg", b"\xff\xd8\xffdata", "image/jpeg")},
+    )
+    assert response.status_code == 403

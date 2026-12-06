@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base
 from app.main import app
-from app.auth import get_db
+from app.auth import get_db as get_auth_db
 from app.routers.items import get_db as get_items_db
 
 engine = create_engine(
@@ -30,7 +30,7 @@ def client():
         finally:
             db.close()
 
-    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_auth_db] = override_get_db
     app.dependency_overrides[get_items_db] = override_get_db
     with TestClient(app) as test_client:
         yield test_client
@@ -46,7 +46,7 @@ def register_and_login(client, email="owner@example.com"):
     })
     assert registered.status_code == 201
     login = client.post("/auth/login", data={
-        "username": email,
+        "username": email.strip(),
         "password": "a-long-test-password",
     })
     assert login.status_code == 200
@@ -54,7 +54,8 @@ def register_and_login(client, email="owner@example.com"):
 
 
 def create_found_item(client):
-    response = client.post("/items", json={
+    owner_headers = register_and_login(client, "finder@example.com")
+    response = client.post("/items", headers=owner_headers, json={
         "name": "Silver wristwatch",
         "description": "Silver wristwatch with a dark blue face and leather strap.",
         "category": "Accessories",
@@ -63,7 +64,7 @@ def create_found_item(client):
         "item_type": "found",
     })
     assert response.status_code == 201
-    return response.json()["id"]
+    return response.json()["id"], owner_headers
 
 
 def test_register_login_and_current_user(client):
@@ -102,7 +103,7 @@ def test_login_rejects_wrong_password(client):
 
 
 def test_claim_requires_authentication(client):
-    item_id = create_found_item(client)
+    item_id, _ = create_found_item(client)
     response = client.post("/claims", json={
         "item_id": item_id,
         "evidence_type": "distinctive_features",
@@ -112,7 +113,7 @@ def test_claim_requires_authentication(client):
 
 
 def test_claim_evidence_is_private_to_claimant(client):
-    item_id = create_found_item(client)
+    item_id, _ = create_found_item(client)
     claimant_headers = register_and_login(client, "claimant@example.com")
     claim = client.post("/claims", headers=claimant_headers, json={
         "item_id": item_id,
@@ -134,8 +135,8 @@ def test_claim_evidence_is_private_to_claimant(client):
 
 
 def test_duplicate_claim_and_inactive_item_are_rejected(client):
-    item_id = create_found_item(client)
-    headers = register_and_login(client)
+    item_id, _ = create_found_item(client)
+    headers = register_and_login(client, "claimant@example.com")
     payload = {
         "item_id": item_id,
         "evidence_type": "receipt",
@@ -147,11 +148,40 @@ def test_duplicate_claim_and_inactive_item_are_rejected(client):
 
 
 def test_claim_evidence_must_be_substantive(client):
-    headers = register_and_login(client)
-    item_id = create_found_item(client)
+    item_id, _ = create_found_item(client)
+    headers = register_and_login(client, "claimant@example.com")
     response = client.post("/claims", headers=headers, json={
         "item_id": item_id,
         "evidence_type": "other",
         "evidence_details": "It is mine.",
     })
     assert response.status_code == 422
+
+
+def test_finder_cannot_claim_own_listing(client):
+    item_id, finder_headers = create_found_item(client)
+    response = client.post("/claims", headers=finder_headers, json={
+        "item_id": item_id,
+        "evidence_type": "distinctive_features",
+        "evidence_details": "I am the original owner of this item and can prove it.",
+    })
+    assert response.status_code == 403
+
+
+def test_lost_listing_cannot_be_claimed(client):
+    finder_headers = register_and_login(client, "lost-reporter@example.com")
+    item = client.post("/items", headers=finder_headers, json={
+        "name": "Missing laptop",
+        "description": "A silver laptop reported missing near the bus terminal.",
+        "category": "Electronics",
+        "location": "Wuse 2, Abuja",
+        "date_reported": date.today().isoformat(),
+        "item_type": "lost",
+    })
+    claimant_headers = register_and_login(client, "lost-claimant@example.com")
+    response = client.post("/claims", headers=claimant_headers, json={
+        "item_id": item.json()["id"],
+        "evidence_type": "other",
+        "evidence_details": "I have a detailed proof that I own this particular laptop.",
+    })
+    assert response.status_code == 409

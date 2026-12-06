@@ -8,7 +8,8 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base
 from app.main import app
-from app.routers.items import get_db
+from app.auth import get_db as get_auth_db
+from app.routers.items import get_db as get_items_db
 
 engine = create_engine(
     "sqlite://",
@@ -29,8 +30,22 @@ def client():
         finally:
             db.close()
 
-    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_auth_db] = override_get_db
+    app.dependency_overrides[get_items_db] = override_get_db
     with TestClient(app) as test_client:
+        registered = test_client.post("/auth/register", json={
+            "email": "reporter@example.com",
+            "display_name": "Reporter",
+            "password": "a-long-test-password",
+        })
+        assert registered.status_code == 201
+        login = test_client.post("/auth/login", data={
+            "username": "reporter@example.com",
+            "password": "a-long-test-password",
+        })
+        test_client.headers.update({
+            "Authorization": f"Bearer {login.json()['access_token']}"
+        })
         yield test_client
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
@@ -54,6 +69,7 @@ def test_create_lost_item(client):
     assert response.status_code == 201
     assert response.json()["item_type"] == "lost"
     assert response.json()["status"] == "active"
+    assert "owner_id" not in response.json()
 
 
 def test_create_found_item(client):
@@ -103,3 +119,9 @@ def test_missing_item_returns_404(client):
 def test_pagination_is_bounded(client):
     response = client.get("/items", params={"limit": 101})
     assert response.status_code == 422
+
+
+def test_creating_listing_requires_an_account():
+    with TestClient(app) as anonymous:
+        response = anonymous.post("/items", json=payload())
+        assert response.status_code == 401
