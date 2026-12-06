@@ -19,11 +19,20 @@ depends_on = None
 
 
 def _add_column_if_missing(table_name: str, column: sa.Column) -> None:
-    inspector = inspect(op.get_bind())
+    bind = op.get_bind()
+    inspector = inspect(bind)
     if table_name not in inspector.get_table_names():
         return
     existing = {column_info["name"] for column_info in inspector.get_columns(table_name)}
-    if column.name not in existing:
+    if column.name in existing:
+        return
+
+    if bind.dialect.name == "sqlite" and column.foreign_keys:
+        # SQLite cannot ALTER a table to add a standalone FK constraint.
+        # Batch mode rebuilds the table while preserving its existing rows.
+        with op.batch_alter_table(table_name, recreate="always") as batch_op:
+            batch_op.add_column(column)
+    else:
         op.add_column(table_name, column)
 
 
