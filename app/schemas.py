@@ -84,12 +84,29 @@ class UserCreate(BaseModel):
         return value
 
 
+class UserProfileUpdate(BaseModel):
+    display_name: str | None = Field(default=None, min_length=2, max_length=80)
+    in_app_notifications_enabled: bool | None = None
+
+    @field_validator("display_name")
+    @classmethod
+    def clean_profile_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("Display name cannot be blank.")
+        return value
+
+
 class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     email: str
     display_name: str
+    in_app_notifications_enabled: bool
+    created_at: datetime
 
 
 class TokenRead(BaseModel):
@@ -191,3 +208,38 @@ class HandoverConfirmRead(BaseModel):
     conversation: ConversationRead
     completed: bool
     message: str
+
+
+class NotificationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: str
+    title: str
+    body: str
+    related_item_id: int | None
+    related_conversation_id: int | None
+    is_read: bool
+    created_at: datetime
+    read_at: datetime | None
+
+
+class NotificationList(BaseModel):
+    items: list[NotificationRead]
+    total: int
+    unread_count: int
+    limit: int
+    offset: int
+
+
+class ReunionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_id: int
+    claim_id: int
+    finder_id: int
+    claimant_id: int
+    item_name: str
+    handover_location: str
+    completed_at: datetime

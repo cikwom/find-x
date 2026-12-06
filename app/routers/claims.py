@@ -7,6 +7,7 @@ from app.models.claim import Claim
 from app.models.conversation import Conversation
 from app.models.item import Item
 from app.models.user import User
+from app.notifications import create_notification
 from app.schemas import ClaimCreate, ClaimDecision, ClaimRead
 
 router = APIRouter(prefix="/claims", tags=["Private ownership claims"])
@@ -77,18 +78,36 @@ def decide_claim(
         raise HTTPException(status_code=409, detail="This claim has already been reviewed.")
 
     claim.status = payload.decision
+    conversation_id = None
     if payload.decision == "approved":
         conversation = db.scalar(
             select(Conversation).where(Conversation.claim_id == claim.id)
         )
         if conversation is None:
-            db.add(Conversation(
+            conversation = Conversation(
                 claim_id=claim.id,
                 item_id=item.id,
                 claimant_id=claim.claimant_id,
                 finder_id=current_user.id,
                 status="open",
-            ))
+            )
+            db.add(conversation)
+            db.flush()
+        conversation_id = conversation.id
+
+    create_notification(
+        db=db,
+        user_id=claim.claimant_id,
+        kind=f"claim_{payload.decision}",
+        title="Your ownership claim was " + payload.decision,
+        body=(
+            "The finder approved your claim. You can now message them to arrange a safe handover."
+            if payload.decision == "approved"
+            else "The finder did not approve this claim. Review the public listing and any available support guidance."
+        ),
+        item_id=item.id,
+        conversation_id=conversation_id,
+    )
     db.commit()
     db.refresh(claim)
     return claim
