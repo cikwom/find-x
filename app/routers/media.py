@@ -1,0 +1,102 @@
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.database import SessionLocal
+from app.models.item import Item
+from app.models.media import ItemMedia
+
+router = APIRouter(prefix="/items/{item_id}/media", tags=["Item media"])
+
+UPLOAD_DIR = Path("uploads")
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_VIDEO_BYTES = 50 * 1024 * 1024
+ALLOWED_TYPES = {
+    "image/jpeg": (".jpg", MAX_IMAGE_BYTES),
+    "image/png": (".png", MAX_IMAGE_BYTES),
+    "image/webp": (".webp", MAX_IMAGE_BYTES),
+    "video/mp4": (".mp4", MAX_VIDEO_BYTES),
+    "video/webm": (".webm", MAX_VIDEO_BYTES),
+}
+
+
+class MediaRead(BaseModel):
+    id: int
+    item_id: int
+    url: str
+    original_name: str
+    content_type: str
+    size_bytes: int
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def valid_signature(content_type: str, data: bytes) -> bool:
+    if content_type == "image/jpeg":
+        return data.startswith(b"\xff\xd8\xff")
+    if content_type == "image/png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    if content_type == "image/webp":
+        return data.startswith(b"RIFF") and data[8:12] == b"WEBP"
+    if content_type == "video/mp4":
+        return len(data) >= 12 and data[4:8] == b"ftyp"
+    if content_type == "video/webm":
+        return data.startswith(b"\x1a\x45\xdf\xa3")
+    return False
+
+
+@router.post("", response_model=MediaRead, status_code=status.HTTP_201_CREATED)
+async def upload_item_media(
+    item_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    item = db.get(Item, item_id)
+    if item is None or item.status != "active":
+        raise HTTPException(status_code=404, detail="Active item listing not found.")
+
+    content_type = (file.content_type or "").lower()
+    if content_type not in ALLOWED_TYPES:
+        raise HTTPException(status_code=415, detail="Only JPEG, PNG, WebP, MP4 and WebM files are allowed.")
+
+    extension, max_bytes = ALLOWED_TYPES[content_type]
+    data = await file.read(max_bytes + 1)
+    if not data:
+        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail="The uploaded file exceeds the size limit.")
+    if not valid_signature(content_type, data):
+        raise HTTPException(status_code=415, detail="The file content does not match its declared media type.")
+
+    storage_name = f"{uuid.uuid4().hex}{extension}"
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    destination = UPLOAD_DIR / storage_name
+    destination.write_bytes(data)
+
+    record = ItemMedia(
+        item_id=item_id,
+        storage_name=storage_name,
+        original_name=Path(file.filename or "upload").name[:255],
+        content_type=content_type,
+        size_bytes=len(data),
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return MediaRead(
+        id=record.id,
+        item_id=record.item_id,
+        url=f"/uploads/{record.storage_name}",
+        original_name=record.original_name,
+        content_type=record.content_type,
+        size_bytes=record.size_bytes,
+    )

@@ -1,18 +1,23 @@
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.database import Base, engine
-from app.models.item import Item  # noqa: F401 - registers model metadata
+from app.models import Item, ItemMedia  # noqa: F401 - register model metadata
 from app.routers.items import router as items_router
+from app.routers.media import router as media_router, UPLOAD_DIR
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Find-X",
     description="A trusted lost-and-found platform that helps reunite people with their belongings.",
-    version="0.2.0",
+    version="0.3.0",
 )
 
 app.include_router(items_router)
+app.include_router(media_router)
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 
 @app.get("/", tags=["General"])
