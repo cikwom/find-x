@@ -1,0 +1,430 @@
+import { FormEvent, useEffect, useMemo, useState } from "react";
+
+type User = { id: number; email: string; display_name: string; in_app_notifications_enabled: boolean };
+type Item = {
+  id: number; name: string; description: string; category: string; location: string;
+  date_reported: string; item_type: "lost" | "found"; status: "active" | "resolved";
+};
+type ItemList = { items: Item[]; total: number; limit: number; offset: number };
+type Claim = { id: number; item_id: number; evidence_type: string; evidence_details: string; status: string };
+type Conversation = {
+  id: number; item_id: number; status: string; handover_location: string | null;
+  handover_at: string | null; claimant_confirmed: boolean; finder_confirmed: boolean;
+};
+type Message = { id: number; sender_id: number; body: string; created_at: string };
+type Notice = { id: number; title: string; body: string; is_read: boolean; created_at: string };
+type AdminOverview = {
+  active_items: number; hidden_items: number; resolved_items: number; pending_claims: number;
+  pending_reports: number; active_users: number; suspended_users: number;
+};
+
+const API_ROOT = import.meta.env.VITE_API_URL || "/api";
+
+async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  const token = sessionStorage.getItem("findx_token");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (options.body && !(options.body instanceof FormData) && !(options.body instanceof URLSearchParams)) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (options.body instanceof URLSearchParams) headers.set("Content-Type", "application/x-www-form-urlencoded");
+  const response = await fetch(`${API_ROOT}${path}`, { ...options, headers });
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const payload = await response.json();
+      message = payload.detail || message;
+    } catch {
+      // Keep the HTTP status message when the server response is not JSON.
+    }
+    throw new Error(message);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [tab, setTab] = useState("discover");
+  const [items, setItems] = useState<Item[]>([]);
+  const [total, setTotal] = useState(0);
+  const [query, setQuery] = useState("");
+  const [itemType, setItemType] = useState("found");
+  const [authMode, setAuthMode] = useState<"login" | "register" | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [reportType, setReportType] = useState<"lost" | "found">("lost");
+  const [reportName, setReportName] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("Personal belongings");
+  const [location, setLocation] = useState("");
+  const [dateReported, setDateReported] = useState(new Date().toISOString().slice(0, 10));
+  const [files, setFiles] = useState<File[]>([]);
+  const [claimTarget, setClaimTarget] = useState<Item | null>(null);
+  const [evidenceType, setEvidenceType] = useState("distinctive_features");
+  const [evidenceDetails, setEvidenceDetails] = useState("");
+  const [claims, setClaims] = useState<Claim[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [selectedConversation, setSelectedConversation] = useState<number | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [messageBody, setMessageBody] = useState("");
+  const [handoverLocation, setHandoverLocation] = useState("");
+  const [handoverAt, setHandoverAt] = useState("");
+  const [notifications, setNotifications] = useState<Notice[]>([]);
+  const [profileName, setProfileName] = useState("");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
+
+  async function loadItems(search = query, type = itemType) {
+    try {
+      const params = new URLSearchParams({ limit: "50", sort_by: "date_reported", sort_order: "desc" });
+      if (search.trim()) params.set("q", search.trim());
+      if (type !== "all") params.set("item_type", type);
+      const result = await api<ItemList>(`/items?${params.toString()}`);
+      setItems(result.items);
+      setTotal(result.total);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load listings.");
+    }
+  }
+
+  useEffect(() => {
+    loadItems("", "found");
+    const token = sessionStorage.getItem("findx_token");
+    if (token) {
+      api<User>("/auth/me").then((profile) => {
+        setUser(profile);
+        setProfileName(profile.display_name);
+        setNotificationsEnabled(profile.in_app_notifications_enabled);
+      }).catch(() => {
+        sessionStorage.removeItem("findx_token");
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    if (tab === "claims") api<Claim[]>("/claims/me").then(setClaims).catch((err) => setError(err.message));
+    if (tab === "inbox") {
+      api<Conversation[]>("/conversations").then((rows) => {
+        setConversations(rows);
+        if (rows.length && selectedConversation === null) setSelectedConversation(rows[0].id);
+      }).catch((err) => setError(err.message));
+    }
+    if (tab === "notifications") {
+      api<{ items: Notice[] }>("/notifications/me").then((result) => setNotifications(result.items))
+        .catch((err) => setError(err.message));
+    }
+    if (tab === "admin") api<AdminOverview>("/admin/overview").then(setAdminOverview).catch((err) => setError(err.message));
+  }, [tab, user]);
+
+  useEffect(() => {
+    if (!user || tab !== "inbox" || selectedConversation === null) return;
+    api<Message[]>(`/conversations/${selectedConversation}/messages`)
+      .then(setMessages).catch((err) => setError(err.message));
+    const active = conversations.find((row) => row.id === selectedConversation);
+    if (active) {
+      setHandoverLocation(active.handover_location || "");
+      setHandoverAt(active.handover_at ? new Date(active.handover_at).toISOString().slice(0, 16) : "");
+    }
+  }, [selectedConversation, tab, user, conversations]);
+
+  const previews = useMemo(() => files.map((file) => ({
+    name: file.name,
+    url: URL.createObjectURL(file),
+    video: file.type.startsWith("video/"),
+  })), [files]);
+
+  async function submitAuth(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    try {
+      if (authMode === "register") {
+        await api<User>("/auth/register", {
+          method: "POST",
+          body: JSON.stringify({ email, display_name: displayName, password }),
+        });
+      }
+      const token = await api<{ access_token: string }>("/auth/login", {
+        method: "POST",
+        body: new URLSearchParams({ username: email, password }),
+      });
+      sessionStorage.setItem("findx_token", token.access_token);
+      const profile = await api<User>("/auth/me");
+      setUser(profile);
+      setProfileName(profile.display_name);
+      setNotificationsEnabled(profile.in_app_notifications_enabled);
+      setAuthMode(null);
+      setNotice("You're signed in. Welcome to Find-X.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not sign in.");
+    }
+  }
+
+  async function submitReport(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    try {
+      const item = await api<Item>("/items", {
+        method: "POST",
+        body: JSON.stringify({
+          name: reportName, description, category, location,
+          date_reported: dateReported, item_type: reportType,
+        }),
+      });
+      for (const file of files) {
+        const form = new FormData();
+        form.append("file", file);
+        await api(`/items/${item.id}/media`, { method: "POST", body: form });
+      }
+      setNotice("Your listing has been published.");
+      setReportName("");
+      setDescription("");
+      setLocation("");
+      setFiles([]);
+      setTab("discover");
+      await loadItems("", "all");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not publish the listing.");
+    }
+  }
+
+  async function submitClaim(event: FormEvent) {
+    event.preventDefault();
+    if (!claimTarget) return;
+    try {
+      await api("/claims", {
+        method: "POST",
+        body: JSON.stringify({
+          item_id: claimTarget.id,
+          evidence_type: evidenceType,
+          evidence_details: evidenceDetails,
+        }),
+      });
+      setClaimTarget(null);
+      setEvidenceDetails("");
+      setNotice("Your ownership evidence was sent privately to the finder.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not submit your claim.");
+    }
+  }
+
+  async function sendMessage(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedConversation) return;
+    try {
+      await api(`/conversations/${selectedConversation}/messages`, {
+        method: "POST", body: JSON.stringify({ body: messageBody }),
+      });
+      setMessageBody("");
+      setMessages(await api<Message[]>(`/conversations/${selectedConversation}/messages`));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send message.");
+    }
+  }
+
+  async function proposeHandover(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedConversation || !handoverAt) return;
+    try {
+      await api(`/conversations/${selectedConversation}/handover`, {
+        method: "PUT",
+        body: JSON.stringify({
+          handover_location: handoverLocation,
+          handover_at: new Date(handoverAt).toISOString(),
+        }),
+      });
+      setNotice("Handover proposal sent. Both parties must confirm when the item is returned.");
+      setConversations(await api<Conversation[]>("/conversations"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not propose handover.");
+    }
+  }
+
+  async function confirmHandover() {
+    if (!selectedConversation) return;
+    try {
+      const result = await api<{ completed: boolean; message: string }>(
+        `/conversations/${selectedConversation}/handover/confirm`, { method: "POST" },
+      );
+      setNotice(result.message);
+      setConversations(await api<Conversation[]>("/conversations"));
+      await loadItems("", "all");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not confirm handover.");
+    }
+  }
+
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault();
+    try {
+      const updated = await api<User>("/auth/me", {
+        method: "PATCH",
+        body: JSON.stringify({
+          display_name: profileName,
+          in_app_notifications_enabled: notificationsEnabled,
+        }),
+      });
+      setUser(updated);
+      setNotice("Your profile settings were saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save profile.");
+    }
+  }
+
+  async function markAllRead() {
+    try {
+      await api("/notifications/read-all", { method: "POST" });
+      setNotifications((rows) => rows.map((row) => ({ ...row, is_read: true })));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update notifications.");
+    }
+  }
+
+  function signOut() {
+    sessionStorage.removeItem("findx_token");
+    setUser(null);
+    setTab("discover");
+    setNotice("You have signed out.");
+  }
+
+  const tabs = [
+    ["discover", "Discover"], ["report", "Report an item"], ["claims", "My claims"],
+    ["inbox", "Messages"], ["notifications", "Notifications"], ["profile", "Profile"], ["admin", "Admin"],
+  ] as const;
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="#" onClick={() => setTab("discover")} aria-label="Find-X home">
+          <span className="brand-mark">f</span><span>find<span className="brand-x">-x</span></span>
+        </a>
+        <nav aria-label="Main navigation">
+          <button className={tab === "discover" ? "nav-active" : ""} onClick={() => setTab("discover")}>Discover</button>
+          <button className={tab === "report" ? "nav-active" : ""} onClick={() => { setTab("report"); if (!user) setAuthMode("login"); }}>Report</button>
+          {user && <select className="nav-select" aria-label="Your space" value={tab === "discover" || tab === "report" ? "" : tab} onChange={(e) => setTab(e.target.value)}>
+            <option value="">Your space</option>
+            {tabs.filter(([key]) => key !== "discover" && key !== "report").map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>}
+        </nav>
+        <div className="account-actions">
+          {user ? <><span className="welcome-user">Hello, {user.display_name}</span><button className="button button-outline" onClick={signOut}>Sign out</button></> :
+            <button className="button button-dark" onClick={() => setAuthMode("login")}>Sign in</button>}
+        </div>
+      </header>
+
+      <main>
+        {error && <div className="alert alert-error" role="alert">{error}<button onClick={() => setError("")}>×</button></div>}
+        {notice && <div className="alert alert-success" role="status">{notice}<button onClick={() => setNotice("")}>×</button></div>}
+
+        {tab === "discover" && <>
+          <section className="hero">
+            <div className="hero-copy">
+              <span className="eyebrow">A little care can bring things home</span>
+              <h1>Lost something?<br /><em>Found something?</em></h1>
+              <p>Every belonging has a story. Find-X helps people reconnect with the things that matter, safely and simply.</p>
+              <div className="hero-actions">
+                <button className="button button-dark button-large" onClick={() => { setReportType("lost"); setTab("report"); if (!user) setAuthMode("login"); }}>I lost something</button>
+                <button className="button button-light button-large" onClick={() => { setReportType("found"); setTab("report"); if (!user) setAuthMode("login"); }}>I found something</button>
+              </div>
+              <div className="trust-note"><span>✳</span> Private ownership checks · Safe handovers · Community care</div>
+            </div>
+            <div className="hero-art" aria-hidden="true">
+              <div className="art-orbit orbit-one"></div><div className="art-orbit orbit-two"></div>
+              <div className="art-card"><span className="art-spark">✳</span><span className="art-leaf">⌁</span><strong>Found.<br />Loved.<br />Returned.</strong><small>Good things find their way home.</small></div>
+              <span className="floating-dot dot-one"></span><span className="floating-dot dot-two"></span>
+            </div>
+          </section>
+
+          <section className="discovery-section">
+            <div className="section-heading">
+              <div><span className="eyebrow">Community listings</span><h2>Explore the latest finds</h2><p>{total} active public listings</p></div>
+              <button className="button button-outline" onClick={() => { setTab("report"); if (!user) setAuthMode("login"); }}>＋ Add a listing</button>
+            </div>
+            <div className="search-row">
+              <label className="search-box"><span>⌕</span><input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadItems()} placeholder="Search items, places or descriptions" /></label>
+              <select value={itemType} onChange={(e) => { setItemType(e.target.value); loadItems(query, e.target.value); }} aria-label="Listing type">
+                <option value="found">Found items</option><option value="lost">Lost items</option><option value="all">All listings</option>
+              </select>
+              <button className="button button-dark" onClick={() => loadItems()}>Search</button>
+            </div>
+            <div className="item-grid">
+              {items.map((item) => <article className="item-card" key={item.id}>
+                <div className={`item-illustration illustration-${item.item_type}`}><span>{item.item_type === "found" ? "FOUND ITEM" : "LOST ITEM"}</span><b>{item.item_type === "found" ? "✳" : "⌕"}</b></div>
+                <div className="item-card-body">
+                  <div className="item-meta"><span>{item.category}</span><span>{new Date(item.date_reported).toLocaleDateString()}</span></div>
+                  <h3>{item.name}</h3><p>{item.description}</p>
+                  <div className="item-location">⌖ {item.location}</div>
+                  {item.item_type === "found" && <button className="text-action" onClick={() => user ? setClaimTarget(item) : setAuthMode("login")}>This might be mine <span>→</span></button>}
+                </div>
+              </article>)}
+              {!items.length && <div className="empty-state"><span>✳</span><h3>No listings found just yet</h3><p>Try another search, or be the first to share a listing.</p></div>}
+            </div>
+          </section>
+        </>}
+
+        {tab === "report" && <section className="workspace">
+          <div className="workspace-heading"><span className="eyebrow">Share a little detail</span><h1>Tell the community</h1><p>A clear description helps the right person recognise an item.</p></div>
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : <form className="form-card" onSubmit={submitReport}>
+            <div className="choice-row">
+              <button type="button" className={reportType === "lost" ? "choice selected" : "choice"} onClick={() => setReportType("lost")}>I lost something</button>
+              <button type="button" className={reportType === "found" ? "choice selected" : "choice"} onClick={() => setReportType("found")}>I found something</button>
+            </div>
+            <label>Item name<input required minLength={2} value={reportName} onChange={(e) => setReportName(e.target.value)} placeholder="e.g. Brown leather wallet" /></label>
+            <label>Description<textarea required minLength={10} rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe the item and any useful public details..." /></label>
+            <div className="form-columns">
+              <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}><option>Personal belongings</option><option>Electronics</option><option>Documents</option><option>Keys</option><option>Bags</option><option>Clothing</option><option>Accessories</option><option>Other</option></select></label>
+              <label>Date reported<input type="date" required value={dateReported} onChange={(e) => setDateReported(e.target.value)} /></label>
+            </div>
+            <label>Where was it lost or found?<input required minLength={2} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Neighbourhood, landmark or public place" /></label>
+            <label className="upload-zone"><span className="upload-icon">＋</span><strong>Add photos or a short video</strong><small>Use your camera or choose from your gallery. Images up to 10 MB; videos up to 50 MB.</small><input type="file" accept="image/*,video/mp4,video/webm" capture="environment" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} /></label>
+            {previews.length > 0 && <div className="preview-grid">{previews.map((preview) => preview.video ?
+              <video key={preview.url} src={preview.url} controls /> :
+              <img key={preview.url} src={preview.url} alt={preview.name} />)}</div>}
+            <button className="button button-dark button-large" type="submit">Publish listing</button>
+          </form>}
+        </section>}
+
+        {tab === "claims" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Ownership checks</span><h1>My claims</h1><p>Your private evidence stays visible only to you and authorised reviewers.</p></div>
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : claims.length ? <div className="simple-list">{claims.map((claim) => <article key={claim.id}><div><strong>Claim #{claim.id}</strong><p>Item #{claim.item_id} · {claim.evidence_type.replaceAll("_", " ")}</p><small>{claim.evidence_details}</small></div><span className="status-pill">{claim.status}</span></article>)}</div> : <div className="empty-state"><h3>No claims submitted</h3><p>When you recognise a found item, submit private evidence to start an ownership check.</p></div>}
+        </section>}
+
+        {tab === "inbox" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Private conversations</span><h1>Messages</h1><p>Only the finder and claimant can see these conversations.</p></div>
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : <div className="inbox-layout"><aside className="conversation-list">{conversations.map((row) => <button key={row.id} className={selectedConversation === row.id ? "conversation-choice active" : "conversation-choice"} onClick={() => setSelectedConversation(row.id)}><strong>Item #{row.item_id}</strong><small>{row.status.replaceAll("_", " ")}</small></button>)}{!conversations.length && <p>No conversations yet.</p>}</aside>
+            <div className="chat-panel">{selectedConversation ? <>
+              <div className="message-list">{messages.map((message) => <div key={message.id} className={message.sender_id === user.id ? "message own" : "message"}>{message.body}<small>{new Date(message.created_at).toLocaleString()}</small></div>)}</div>
+              <form className="message-compose" onSubmit={sendMessage}><input value={messageBody} onChange={(e) => setMessageBody(e.target.value)} required maxLength={2000} placeholder="Write a private message..." /><button className="button button-dark">Send</button></form>
+              {conversations.find((row) => row.id === selectedConversation)?.status !== "completed" && <div className="handover-card"><strong>Plan a safe handover</strong><form onSubmit={proposeHandover}><input required minLength={5} value={handoverLocation} onChange={(e) => setHandoverLocation(e.target.value)} placeholder="Public handover location" /><input required type="datetime-local" value={handoverAt} onChange={(e) => setHandoverAt(e.target.value)} /><button className="button button-outline">Propose handover</button></form>{conversations.find((row) => row.id === selectedConversation)?.status === "handover_proposed" && <button className="text-action" onClick={confirmHandover}>Confirm item returned →</button>}</div>}
+            </> : <div className="empty-state"><h3>Choose a conversation</h3><p>Your private messages will appear here.</p></div>}</div></div>}
+        </section>}
+
+        {tab === "notifications" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Stay in the loop</span><h1>Notifications</h1><p>Updates about claims, messages and successful reunions.</p></div>
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : <><button className="button button-outline" onClick={markAllRead}>Mark all as read</button><div className="simple-list">{notifications.map((row) => <article key={row.id}><div><strong>{row.title}</strong><p>{row.body}</p><small>{new Date(row.created_at).toLocaleString()}</small></div><span className={row.is_read ? "status-pill" : "status-pill unread"}>{row.is_read ? "Read" : "New"}</span></article>)}</div></>}
+        </section>}
+
+        {tab === "profile" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Your account</span><h1>Profile settings</h1><p>Keep your account details and notification preferences up to date.</p></div>
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : <form className="form-card compact-form" onSubmit={saveProfile}><label>Email<input value={user.email} disabled /></label><label>Display name<input value={profileName} onChange={(e) => setProfileName(e.target.value)} required minLength={2} /></label><label className="checkbox-line"><input type="checkbox" checked={notificationsEnabled} onChange={(e) => setNotificationsEnabled(e.target.checked)} /> Receive in-app notifications</label><button className="button button-dark">Save settings</button></form>}
+        </section>}
+
+        {tab === "admin" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Trust and safety</span><h1>Admin overview</h1><p>Moderation tools are available only to administrator accounts.</p></div>
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : adminOverview ? <div className="admin-grid">{Object.entries(adminOverview).map(([key, value]) => <div className="stat-card" key={key}><strong>{value}</strong><span>{key.replaceAll("_", " ")}</span></div>)}</div> : <div className="empty-state"><p>Admin access is required to view moderation data.</p></div>}
+        </section>}
+      </main>
+
+      <footer><span className="brand"><span className="brand-mark">f</span>find<span className="brand-x">-x</span></span><p>Made for the moments when things find their way home.</p><small>Find-X · Community care, with privacy at its heart.</small></footer>
+
+      {authMode && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setAuthMode(null)}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="modal-close" onClick={() => setAuthMode(null)} aria-label="Close">×</button><span className="eyebrow">Welcome to Find-X</span><h2 id="auth-title">{authMode === "login" ? "Good to have you back" : "Create your account"}</h2><form onSubmit={submitAuth}>{authMode === "register" && <label>Your name<input required minLength={2} value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></label>}<label>Email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label><label>Password<input required type="password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="button button-dark button-large">{authMode === "login" ? "Sign in" : "Create account"}</button></form><p className="switch-auth">{authMode === "login" ? "New to Find-X?" : "Already have an account?"} <button onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}>{authMode === "login" ? "Create an account" : "Sign in"}</button></p></section></div>}
+
+      {claimTarget && <div className="modal-backdrop"><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="claim-title"><button className="modal-close" onClick={() => setClaimTarget(null)} aria-label="Close">×</button><span className="eyebrow">Private ownership check</span><h2 id="claim-title">Is this your {claimTarget.name.toLowerCase()}?</h2><p>Tell the finder something that is not visible in the public listing. Never rely on public details alone.</p><form onSubmit={submitClaim}><label>Evidence type<select value={evidenceType} onChange={(e) => setEvidenceType(e.target.value)}><option value="distinctive_features">Distinctive marks or features</option><option value="receipt">Receipt or proof of purchase</option><option value="serial_number">Serial number or IMEI</option><option value="pre_loss_photo">Pre-loss photograph</option><option value="other">Other private knowledge</option></select></label><label>Private evidence<textarea required minLength={20} maxLength={4000} rows={4} value={evidenceDetails} onChange={(e) => setEvidenceDetails(e.target.value)} placeholder="Describe a unique detail only the rightful owner would know..." /></label><button className="button button-dark button-large">Send private claim</button></form></section></div>}
+    </div>
+  );
+}
+
+function AuthPrompt({ onSignIn }: { onSignIn: () => void }) {
+  return <div className="empty-state"><h3>Sign in to continue</h3><p>You'll need an account to report items, submit claims or message another member.</p><button className="button button-dark" onClick={onSignIn}>Sign in</button></div>;
+}
+
+export default App;

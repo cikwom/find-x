@@ -1,7 +1,9 @@
+import os
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.database import Base, engine
 from app.models import (  # noqa: F401 - register model metadata
     AbuseReport, AuditLog, Claim, Conversation, ConversationMessage, Item, ItemMedia,
     Notification, Reunion, User,
@@ -16,12 +18,26 @@ from app.routers.notifications import router as notifications_router
 from app.routers.reports import router as reports_router
 from app.routers.reunions import router as reunions_router
 
-Base.metadata.create_all(bind=engine)
-
 app = FastAPI(
     title="Find-X",
     description="A trusted lost-and-found platform that helps reunite people with their belongings.",
-    version="0.8.0",
+    version="0.9.0",
+)
+
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(auth_router)
@@ -30,8 +46,8 @@ app.include_router(media_router)
 app.include_router(claims_router)
 app.include_router(conversations_router)
 app.include_router(notifications_router)
-app.include_router(reunions_router)
 app.include_router(reports_router)
+app.include_router(reunions_router)
 app.include_router(admin_router)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
