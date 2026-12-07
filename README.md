@@ -20,7 +20,7 @@ A signed-in finder reports an item, adds photos or a short video from a camera o
 
 ### I Lost Something
 
-A person browses and searches found-item listings, filters by category, location, and date, opens a likely match, and submits private ownership evidence. If the finder approves the claim, a private conversation opens for messages and handover planning.
+A person browses and searches found-item listings, filters by category, location, and date, opens a likely match, and submits private ownership evidence with optional PDF or image attachments. The finder reviews pending claims and their private attachments in the signed-in workspace. If the finder approves the claim, a private conversation opens for messages and handover planning.
 
 ### Reunions
 
@@ -76,7 +76,7 @@ For public deployment, terminate HTTPS at a trusted reverse proxy/load balancer,
 - `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`: account access and profile preferences.
 - `POST /items`, `GET /items`, `GET /items/facets`, `GET /items/{id}`: reporting and public discovery.
 - `POST /items/{id}/media`: owner-only image/video uploads.
-- `POST /claims`, `GET /claims/me`, `POST /claims/{id}/decision`: private ownership evidence and finder review.
+- `POST /claims`, `GET /claims/me`, `GET /claims/review`, `POST /claims/{id}/decision`: private ownership evidence and finder review.
 - `POST /claims/{id}/evidence`, `GET /claims/{id}/evidence`, `GET /claims/{id}/evidence/{evidence_id}/download`: private claim evidence files, visible only to the claimant, listing finder, and administrators.
 - `GET/POST /conversations`, `GET/POST /conversations/{id}/messages`: participant-only messaging.
 - `PUT /conversations/{id}/handover`, `POST /conversations/{id}/handover/confirm`: mutual handover.

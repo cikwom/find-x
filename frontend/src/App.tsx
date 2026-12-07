@@ -6,7 +6,8 @@ type Item = {
   date_reported: string; item_type: "lost" | "found"; status: "active" | "resolved";
 };
 type ItemList = { items: Item[]; total: number; limit: number; offset: number };
-type Claim = { id: number; item_id: number; evidence_type: string; evidence_details: string; status: string };
+type Claim = { id: number; item_id: number; claimant_id: number; evidence_type: string; evidence_details: string; status: string; created_at: string };
+type ClaimEvidenceFile = { id: number; claim_id: number; original_name: string; content_type: string; size_bytes: number; created_at: string; download_url: string };
 type Conversation = {
   id: number; item_id: number; status: string; handover_location: string | null;
   handover_at: string | null; claimant_confirmed: boolean; finder_confirmed: boolean;
@@ -67,6 +68,11 @@ function App() {
   const [evidenceType, setEvidenceType] = useState("distinctive_features");
   const [evidenceDetails, setEvidenceDetails] = useState("");
   const [claims, setClaims] = useState<Claim[]>([]);
+  const [reviewClaims, setReviewClaims] = useState<Claim[]>([]);
+  const [claimEvidence, setClaimEvidence] = useState<Record<number, ClaimEvidenceFile[]>>({});
+  const [claimFiles, setClaimFiles] = useState<File[]>([]);
+  const [additionalClaimFiles, setAdditionalClaimFiles] = useState<Record<number, File[]>>({});
+  const [uploadingClaimId, setUploadingClaimId] = useState<number | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -77,6 +83,56 @@ function App() {
   const [profileName, setProfileName] = useState("");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
+
+  async function loadClaimEvidence(claimIds: number[]) {
+    const entries = await Promise.all(claimIds.map(async (claimId) => {
+      const rows = await api<ClaimEvidenceFile[]>(`/claims/${claimId}/evidence`);
+      return [claimId, rows] as const;
+    }));
+    setClaimEvidence((current) => ({ ...current, ...Object.fromEntries(entries) }));
+  }
+
+  async function uploadClaimEvidence(claimId: number, selectedFiles: File[]) {
+    for (const file of selectedFiles) {
+      const form = new FormData();
+      form.append("file", file);
+      await api<ClaimEvidenceFile>(`/claims/${claimId}/evidence`, { method: "POST", body: form });
+    }
+    await loadClaimEvidence([claimId]);
+  }
+
+  function selectClaimEvidenceFiles(selected: File[], alreadyUploaded = 0) {
+    if (selected.length + alreadyUploaded > 5) {
+      setError("A claim can contain at most five evidence files.");
+      return [];
+    }
+    if (selected.some((file) => file.size > 10 * 1024 * 1024)) {
+      setError("Each evidence file must be 10 MB or smaller.");
+      return [];
+    }
+    setError("");
+    return selected;
+  }
+
+  async function downloadClaimEvidence(file: ClaimEvidenceFile) {
+    try {
+      const token = sessionStorage.getItem("findx_token");
+      const response = await fetch(`${API_ROOT}${file.download_url}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) throw new Error(`Download failed (${response.status})`);
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = file.original_name;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not download evidence.");
+    }
+  }
 
   async function loadItems(search = query, type = itemType) {
     try {
@@ -107,7 +163,18 @@ function App() {
 
   useEffect(() => {
     if (!user) return;
-    if (tab === "claims") api<Claim[]>("/claims/me").then(setClaims).catch((err) => setError(err.message));
+    if (tab === "claims") {
+      api<Claim[]>("/claims/me").then(async (rows) => {
+        setClaims(rows);
+        await loadClaimEvidence(rows.map((claim) => claim.id));
+      }).catch((err) => setError(err.message));
+    }
+    if (tab === "review") {
+      api<Claim[]>("/claims/review").then(async (rows) => {
+        setReviewClaims(rows);
+        await loadClaimEvidence(rows.map((claim) => claim.id));
+      }).catch((err) => setError(err.message));
+    }
     if (tab === "inbox") {
       api<Conversation[]>("/conversations").then((rows) => {
         setConversations(rows);
@@ -195,8 +262,9 @@ function App() {
   async function submitClaim(event: FormEvent) {
     event.preventDefault();
     if (!claimTarget) return;
+    let createdClaimId: number | null = null;
     try {
-      await api("/claims", {
+      const created = await api<Claim>("/claims", {
         method: "POST",
         body: JSON.stringify({
           item_id: claimTarget.id,
@@ -204,11 +272,51 @@ function App() {
           evidence_details: evidenceDetails,
         }),
       });
+      createdClaimId = created.id;
+      if (claimFiles.length) await uploadClaimEvidence(created.id, claimFiles);
       setClaimTarget(null);
       setEvidenceDetails("");
-      setNotice("Your ownership evidence was sent privately to the finder.");
+      setClaimFiles([]);
+      setNotice("Your ownership claim and supporting files were sent privately to the finder.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not submit your claim.");
+      if (createdClaimId !== null) {
+        setClaimTarget(null);
+        setEvidenceDetails("");
+        setClaimFiles([]);
+        setTab("claims");
+        setError(`Claim #${createdClaimId} was created, but an attachment could not be uploaded. You can retry from My claims. ${err instanceof Error ? err.message : ""}`);
+      } else {
+        setError(err instanceof Error ? err.message : "Could not submit your claim.");
+      }
+    }
+  }
+
+  async function uploadAdditionalClaimEvidence(event: FormEvent, claimId: number) {
+    event.preventDefault();
+    const selected = additionalClaimFiles[claimId] || [];
+    if (!selected.length) return;
+    setUploadingClaimId(claimId);
+    try {
+      await uploadClaimEvidence(claimId, selected);
+      setAdditionalClaimFiles((current) => ({ ...current, [claimId]: [] }));
+      setNotice("Your additional ownership evidence was uploaded privately.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload the evidence files.");
+    } finally {
+      setUploadingClaimId(null);
+    }
+  }
+
+  async function decideClaim(claimId: number, decision: "approved" | "rejected") {
+    try {
+      await api(`/claims/${claimId}/decision`, {
+        method: "POST",
+        body: JSON.stringify({ decision }),
+      });
+      setReviewClaims((rows) => rows.map((claim) => claim.id === claimId ? { ...claim, status: decision } : claim));
+      setNotice(decision === "approved" ? "Claim approved. A private conversation is now available." : "Claim rejected. The claimant has been notified.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the claim.");
     }
   }
 
@@ -293,7 +401,7 @@ function App() {
 
   const tabs = [
     ["discover", "Discover"], ["report", "Report an item"], ["claims", "My claims"],
-    ["inbox", "Messages"], ["notifications", "Notifications"], ["profile", "Profile"], ["admin", "Admin"],
+    ["review", "Claims to review"], ["inbox", "Messages"], ["notifications", "Notifications"], ["profile", "Profile"], ["admin", "Admin"],
   ] as const;
 
   return (
@@ -389,7 +497,17 @@ function App() {
         </section>}
 
         {tab === "claims" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Ownership checks</span><h1>My claims</h1><p>Your private evidence stays visible only to you and authorised reviewers.</p></div>
-          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : claims.length ? <div className="simple-list">{claims.map((claim) => <article key={claim.id}><div><strong>Claim #{claim.id}</strong><p>Item #{claim.item_id} · {claim.evidence_type.replaceAll("_", " ")}</p><small>{claim.evidence_details}</small></div><span className="status-pill">{claim.status}</span></article>)}</div> : <div className="empty-state"><h3>No claims submitted</h3><p>When you recognise a found item, submit private evidence to start an ownership check.</p></div>}
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : claims.length ? <div className="simple-list">{claims.map((claim) => <article key={claim.id}><div className="claim-card-content"><strong>Claim #{claim.id}</strong><p>Item #{claim.item_id} · {claim.evidence_type.replaceAll("_", " ")}</p><small>{claim.evidence_details}</small>
+            <div className="evidence-file-list">{(claimEvidence[claim.id] || []).map((file) => <span key={file.id}>{file.original_name} <button type="button" className="text-action" onClick={() => downloadClaimEvidence(file)}>Download</button></span>)}</div>
+            {claim.status === "pending" && <form className="evidence-upload" onSubmit={(event) => uploadAdditionalClaimEvidence(event, claim.id)}><label>Add or retry evidence files<input type="file" accept=".pdf,image/jpeg,image/png,image/webp" multiple onChange={(event) => { const selected = selectClaimEvidenceFiles(Array.from(event.target.files || []), (claimEvidence[claim.id] || []).length); setAdditionalClaimFiles((current) => ({ ...current, [claim.id]: selected })); }} /></label><small>PDF, JPEG, PNG or WebP · up to 10 MB each · five files per claim</small><button className="button button-outline" disabled={uploadingClaimId === claim.id || !(additionalClaimFiles[claim.id] || []).length}>{uploadingClaimId === claim.id ? "Uploading…" : "Upload evidence"}</button></form>}
+          </div><span className="status-pill">{claim.status}</span></article>)}</div> : <div className="empty-state"><h3>No claims submitted</h3><p>When you recognise a found item, submit private evidence to start an ownership check.</p></div>}
+        </section>}
+
+        {tab === "review" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Finder workspace</span><h1>Claims to review</h1><p>Review private ownership details and supporting files before making a decision.</p></div>
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : reviewClaims.length ? <div className="simple-list">{reviewClaims.map((claim) => <article key={claim.id}><div className="claim-card-content"><strong>Claim #{claim.id} · Item #{claim.item_id}</strong><p>Claimant #{claim.claimant_id} · {claim.evidence_type.replaceAll("_", " ")}</p><small>{claim.evidence_details}</small>
+            <div className="evidence-file-list">{(claimEvidence[claim.id] || []).map((file) => <span key={file.id}>{file.original_name} · {Math.ceil(file.size_bytes / 1024)} KB <button type="button" className="text-action" onClick={() => downloadClaimEvidence(file)}>Download securely</button></span>)}</div>
+            {claim.status === "pending" && <div className="claim-decision-actions"><button className="button button-dark" onClick={() => decideClaim(claim.id, "approved")}>Approve claim</button><button className="button button-outline" onClick={() => decideClaim(claim.id, "rejected")}>Reject claim</button></div>}
+          </div><span className="status-pill">{claim.status}</span></article>)}</div> : <div className="empty-state"><h3>No claims to review</h3><p>When someone claims an item you reported found, it will appear here.</p></div>}
         </section>}
 
         {tab === "inbox" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Private conversations</span><h1>Messages</h1><p>Only the finder and claimant can see these conversations.</p></div>
@@ -418,7 +536,7 @@ function App() {
 
       {authMode && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setAuthMode(null)}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="modal-close" onClick={() => setAuthMode(null)} aria-label="Close">×</button><span className="eyebrow">Welcome to Find-X</span><h2 id="auth-title">{authMode === "login" ? "Good to have you back" : "Create your account"}</h2><form onSubmit={submitAuth}>{authMode === "register" && <label>Your name<input required minLength={2} value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></label>}<label>Email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label><label>Password<input required type="password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="button button-dark button-large">{authMode === "login" ? "Sign in" : "Create account"}</button></form><p className="switch-auth">{authMode === "login" ? "New to Find-X?" : "Already have an account?"} <button onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}>{authMode === "login" ? "Create an account" : "Sign in"}</button></p></section></div>}
 
-      {claimTarget && <div className="modal-backdrop"><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="claim-title"><button className="modal-close" onClick={() => setClaimTarget(null)} aria-label="Close">×</button><span className="eyebrow">Private ownership check</span><h2 id="claim-title">Is this your {claimTarget.name.toLowerCase()}?</h2><p>Tell the finder something that is not visible in the public listing. Never rely on public details alone.</p><form onSubmit={submitClaim}><label>Evidence type<select value={evidenceType} onChange={(e) => setEvidenceType(e.target.value)}><option value="distinctive_features">Distinctive marks or features</option><option value="receipt">Receipt or proof of purchase</option><option value="serial_number">Serial number or IMEI</option><option value="pre_loss_photo">Pre-loss photograph</option><option value="other">Other private knowledge</option></select></label><label>Private evidence<textarea required minLength={20} maxLength={4000} rows={4} value={evidenceDetails} onChange={(e) => setEvidenceDetails(e.target.value)} placeholder="Describe a unique detail only the rightful owner would know..." /></label><button className="button button-dark button-large">Send private claim</button></form></section></div>}
+      {claimTarget && <div className="modal-backdrop"><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="claim-title"><button className="modal-close" onClick={() => setClaimTarget(null)} aria-label="Close">×</button><span className="eyebrow">Private ownership check</span><h2 id="claim-title">Is this your {claimTarget.name.toLowerCase()}?</h2><p>Tell the finder something that is not visible in the public listing. Never rely on public details alone.</p><form onSubmit={submitClaim}><label>Evidence type<select value={evidenceType} onChange={(e) => setEvidenceType(e.target.value)}><option value="distinctive_features">Distinctive marks or features</option><option value="receipt">Receipt or proof of purchase</option><option value="serial_number">Serial number or IMEI</option><option value="pre_loss_photo">Pre-loss photograph</option><option value="other">Other private knowledge</option></select></label><label>Private evidence<textarea required minLength={20} maxLength={4000} rows={4} value={evidenceDetails} onChange={(e) => setEvidenceDetails(e.target.value)} placeholder="Describe a unique detail only the rightful owner would know..." /></label><label className="evidence-upload">Attach private proof (optional)<input type="file" accept=".pdf,image/jpeg,image/png,image/webp" multiple onChange={(e) => setClaimFiles(selectClaimEvidenceFiles(Array.from(e.target.files || [])))} /><small>PDF, JPEG, PNG or WebP · up to 10 MB each · maximum five files</small></label>{claimFiles.length > 0 && <p className="selected-evidence">{claimFiles.map((file) => file.name).join(" · ")}</p>}<button className="button button-dark button-large">Send private claim</button></form></section></div>}
     </div>
   );
 }

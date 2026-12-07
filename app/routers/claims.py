@@ -45,6 +45,14 @@ def create_claim(
         status="pending",
     )
     db.add(claim)
+    create_notification(
+        db=db,
+        user_id=item.owner_id,
+        kind="claim_received",
+        title="New ownership claim",
+        body=f"A member submitted an ownership claim for {item.name}. Review the private evidence in your account.",
+        item_id=item.id,
+    )
     db.commit()
     db.refresh(claim)
     return claim
@@ -57,6 +65,19 @@ def my_claims(
 ):
     return list(db.scalars(
         select(Claim).where(Claim.claimant_id == current_user.id)
+        .order_by(Claim.created_at.desc(), Claim.id.desc())
+    ))
+
+
+@router.get("/review", response_model=list[ClaimRead])
+def claims_to_review(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return list(db.scalars(
+        select(Claim)
+        .join(Item, Claim.item_id == Item.id)
+        .where(Item.owner_id == current_user.id, Claim.status == "pending")
         .order_by(Claim.created_at.desc(), Claim.id.desc())
     ))
 

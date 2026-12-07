@@ -78,6 +78,17 @@ def make_claim(client):
     return item.json()["id"], claim.json()["id"], finder, claimant
 
 
+def test_finder_can_review_only_claims_on_their_found_items(client):
+    _, claim_id, finder, claimant = make_claim(client)
+    review = client.get("/claims/review", headers=finder)
+    assert review.status_code == 200
+    assert [claim["id"] for claim in review.json()] == [claim_id]
+    assert client.get("/claims/review", headers=claimant).json() == []
+
+    other_finder = account(client, "other-finder@example.com")
+    assert client.get("/claims/review", headers=other_finder).json() == []
+
+
 def test_claimant_uploads_private_pdf_and_finder_can_review(client):
     item_id, claim_id, finder, claimant = make_claim(client)
     content = b"%PDF-1.4\nPrivate receipt reference: FINDX-SECRET-92\n%%EOF"
