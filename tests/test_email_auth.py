@@ -56,7 +56,7 @@ def register(client):
 
 def token_from(sent, purpose):
     link = sent[-1][2]
-    return parse_qs(urlparse(link).query)[purpose]
+    return parse_qs(urlparse(link).query)[purpose][0]
 
 
 def test_registration_requires_email_verification_and_token_is_one_time(client):
