@@ -35,6 +35,25 @@ services:
       timeout: 3s
       retries: 12
 
+  clamav:
+    image: clamav/clamav:1.5
+    restart: unless-stopped
+    environment:
+      CLAMD_CONF_StreamMaxLength: 60M
+      CLAMD_CONF_MaxFileSize: 60M
+      CLAMD_CONF_MaxScanSize: 100M
+      CLAMD_CONF_MaxRecursion: 16
+    volumes:
+      - clamav_db:/var/lib/clamav
+    networks:
+      - scan
+    healthcheck:
+      test: ["CMD", "clamdscan", "--ping=1"]
+      interval: 15s
+      timeout: 10s
+      start_period: 180s
+      retries: 20
+
   backend:
     build:
       context: .
@@ -47,12 +66,17 @@ services:
       UPLOAD_DIR: /srv/findx/uploads
       PRIVATE_EVIDENCE_DIR: /srv/findx/private-evidence
       RATE_LIMIT_STORAGE_URI: ${RATE_LIMIT_STORAGE_URI:-redis://redis:6379/0}
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
+      CLAMAV_TIMEOUT_SECONDS: ${CLAMAV_TIMEOUT_SECONDS:-45}
+      REQUIRE_MALWARE_SCAN: ${REQUIRE_MALWARE_SCAN:-true}
     volumes:
       - findx_uploads:/srv/findx/uploads
       - findx_private_evidence:/srv/findx/private-evidence
     networks:
       - app
       - data
+      - scan
     read_only: true
     tmpfs:
       - /tmp
@@ -64,6 +88,8 @@ services:
       db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      clamav:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
@@ -90,8 +116,10 @@ volumes:
   findx_db:
   findx_uploads:
   findx_private_evidence:
+  clamav_db:
 
 networks:
   app:
   data:
     internal: true
+  scan:

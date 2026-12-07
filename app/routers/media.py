@@ -11,6 +11,7 @@ from app.database import SessionLocal
 from app.models.item import Item
 from app.models.media import ItemMedia
 from app.models.user import User
+from app.scanning import scan_upload
 
 router = APIRouter(prefix="/items/{item_id}/media", tags=["Item media"])
 
@@ -84,6 +85,7 @@ async def upload_item_media(
         raise HTTPException(status_code=413, detail="The uploaded file exceeds the size limit.")
     if not valid_signature(content_type, data):
         raise HTTPException(status_code=415, detail="The file content does not match its declared media type.")
+    scan_upload(data)
 
     storage_name = f"{uuid.uuid4().hex}{extension}"
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
