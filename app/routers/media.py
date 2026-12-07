@@ -1,3 +1,4 @@
+import os
 import uuid
 from pathlib import Path
 
@@ -13,7 +14,9 @@ from app.models.user import User
 
 router = APIRouter(prefix="/items/{item_id}/media", tags=["Item media"])
 
-UPLOAD_DIR = Path("uploads")
+# Use a persistent mounted directory in containers while keeping a convenient
+# project-local directory for development and tests.
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "uploads"))
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
 ALLOWED_TYPES = {
