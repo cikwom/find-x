@@ -3,6 +3,7 @@ from app.models.audit_log import AuditLog
 from app.models.claim import Claim
 from app.models.claim_evidence import ClaimEvidence
 from app.models.conversation import Conversation
+from app.models.email_action_token import EmailActionToken
 from app.models.item import Item
 from app.models.media import ItemMedia
 from app.models.message import ConversationMessage
@@ -12,5 +13,5 @@ from app.models.user import User
 
 __all__ = [
     "AbuseReport", "AuditLog", "Claim", "ClaimEvidence", "Conversation", "ConversationMessage",
-    "Item", "ItemMedia", "Notification", "Reunion", "User",
+    "EmailActionToken", "Item", "ItemMedia", "Notification", "Reunion", "User",
 ]

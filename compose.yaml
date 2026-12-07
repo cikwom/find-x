@@ -69,7 +69,7 @@ services:
       CLAMAV_HOST: clamav
       CLAMAV_PORT: 3310
       CLAMAV_TIMEOUT_SECONDS: ${CLAMAV_TIMEOUT_SECONDS:-45}
-      REQUIRE_MALWARE_SCAN: ${REQUIRE_MALWARE_SCAN:-true}
+      REQUIRE_MALWARE_SCAN: ${REQUIRE_MALWARE_SCAN:-true}\n      SMTP_HOST: ${SMTP_HOST:-}\n      SMTP_PORT: ${SMTP_PORT:-587}\n      SMTP_USERNAME: ${SMTP_USERNAME:-}\n      SMTP_PASSWORD: ${SMTP_PASSWORD:-}\n      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}\n      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}\n      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}\n      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-true}
     volumes:
       - findx_uploads:/srv/findx/uploads
       - findx_private_evidence:/srv/findx/private-evidence

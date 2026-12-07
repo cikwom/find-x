@@ -23,8 +23,8 @@ def test_migration_creates_complete_schema_on_empty_database(tmp_path, monkeypat
         inspector = inspect(engine)
         tables = set(inspector.get_table_names())
         assert {"users", "items", "claims", "claim_evidence", "conversations", "notifications",
-                "reunions", "abuse_reports", "audit_logs"}.issubset(tables)
-        assert {"role", "created_at", "in_app_notifications_enabled"}.issubset(
+                "reunions", "abuse_reports", "audit_logs", "email_action_tokens"}.issubset(tables)
+        assert {"role", "created_at", "in_app_notifications_enabled", "email_verified"}.issubset(
             {column["name"] for column in inspector.get_columns("users")}
         )
         assert {"owner_id", "is_hidden"}.issubset(
@@ -64,7 +64,7 @@ def test_migration_adds_new_columns_to_existing_tables(tmp_path, monkeypatch):
         inspector = inspect(engine)
         user_columns = {column["name"] for column in inspector.get_columns("users")}
         item_columns = {column["name"] for column in inspector.get_columns("items")}
-        assert {"role", "created_at", "in_app_notifications_enabled"}.issubset(user_columns)
+        assert {"role", "created_at", "in_app_notifications_enabled", "email_verified"}.issubset(user_columns)
         assert {"owner_id", "is_hidden"}.issubset(item_columns)
     finally:
         engine.dispose()

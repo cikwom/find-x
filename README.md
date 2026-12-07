@@ -73,7 +73,7 @@ The Compose stack requires a ClamAV service to be healthy before the API starts 
 
 ## API capabilities
 
-- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`: account access and profile preferences.
+- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`: account access and profile preferences.\n- `POST /auth/verify-email`, `POST /auth/resend-verification`: expiring one-time email verification.\n- `POST /auth/forgot-password`, `POST /auth/reset-password`: privacy-preserving password recovery with one-time reset tokens.
 - `POST /items`, `GET /items`, `GET /items/facets`, `GET /items/{id}`: reporting and public discovery.
 - `POST /items/{id}/media`: owner-only image/video uploads.
 - `POST /claims`, `GET /claims/me`, `GET /claims/review`, `POST /claims/{id}/decision`: private ownership evidence and finder review.
@@ -87,13 +87,13 @@ The Compose stack requires a ClamAV service to be healthy before the API starts 
 
 ## Database and security notes
 
-Use `alembic upgrade head` for schema changes. The baseline migration creates missing tables and adds columns introduced during development to an existing `create_all` database. Review and back up an existing production database before applying any migration. The API does not automatically create tables at startup.
+Use `alembic upgrade head` for schema changes. The baseline migration creates missing tables and adds columns introduced during development to an existing `create_all` database. Review and back up an existing production database before applying any migration. The API does not automatically create tables at startup. Email verification and password-reset links use hashed, expiring, single-use tokens. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS`, and `FRONTEND_URL`. Set `REQUIRE_EMAIL_VERIFICATION=true` in production to block sign-in until the address is verified; existing accounts are migrated as verified to avoid locking out current users. Password-reset requests return the same response whether or not an account exists.
 
 Passwords are hashed with Argon2 and access tokens expire. Set a strong persistent `SECRET_KEY` in every deployed environment. Admin accounts must be promoted through a trusted operator shell. The current in-app notification preference does not enable email/SMS delivery.
 
 ## Remaining production work
 
-Email verification, password reset, private object storage for larger deployments, production monitoring, backup/restore drills, and independent security testing remain outstanding. ClamAV scans listing media and private claim evidence before storage; production operators must monitor signature freshness, scanner health, and scan failures. Private claim evidence is stored outside the public uploads mount and requires participant or administrator authorization to download. Local disk media storage is not sufficient for production scale or private evidence. The current migration baseline should be reviewed against any real production database before rollout.
+Private object storage for larger deployments, production monitoring, backup/restore drills, and independent security testing remain outstanding. Email verification and password reset are implemented; configure SMTP and set `REQUIRE_EMAIL_VERIFICATION=true` to enforce verified email addresses in production. ClamAV scans listing media and private claim evidence before storage; production operators must monitor signature freshness, scanner health, and scan failures. Private claim evidence is stored outside the public uploads mount and requires participant or administrator authorization to download. Local disk media storage is not sufficient for production scale or private evidence. The current migration baseline should be reviewed against any real production database before rollout.
 
 
 ## Authentication abuse protection
