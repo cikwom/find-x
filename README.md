@@ -75,7 +75,7 @@ The Compose stack requires a ClamAV service to be healthy before the API starts 
 
 - `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`: account access and profile preferences.
 - `POST /items`, `GET /items`, `GET /items/facets`, `GET /items/{id}`: reporting and public discovery.
-- `POST /items/{id}/media`: owner-only image/video uploads.
+- `POST /items/{id}/media`, `GET /items/{id}/media/{media_id}/file`: owner-only uploads and public active-listing media delivery through the API.
 - `POST /claims`, `GET /claims/me`, `GET /claims/review`, `POST /claims/{id}/decision`: private ownership evidence and finder review.
 - `POST /claims/{id}/evidence`, `GET /claims/{id}/evidence`, `GET /claims/{id}/evidence/{evidence_id}/download`: private claim evidence files, visible only to the claimant, listing finder, and administrators.
 - `GET/POST /conversations`, `GET/POST /conversations/{id}/messages`: participant-only messaging.
@@ -85,15 +85,35 @@ The Compose stack requires a ClamAV service to be healthy before the API starts 
 - `POST /reports`, `GET /reports/me`: listing abuse reports.
 - `/admin/*`: administrator overview, user controls, claim/report review, item visibility, and audit logs.
 
+- `GET /health`: process liveness; `GET /health/ready`: database, Redis, scanner, and storage readiness.
+
 ## Database and security notes
 
 Use `alembic upgrade head` for schema changes. The baseline migration creates missing tables and adds columns introduced during development to an existing `create_all` database. Review and back up an existing production database before applying any migration. The API does not automatically create tables at startup.
 
 Passwords are hashed with Argon2 and access tokens expire. Set a strong persistent `SECRET_KEY` in every deployed environment. Admin accounts must be promoted through a trusted operator shell. The current in-app notification preference does not enable email/SMS delivery.
 
-## Remaining production work
+## Production storage, backups, and monitoring
 
-Email verification, password reset, private object storage for larger deployments, production monitoring, backup/restore drills, and independent security testing remain outstanding. ClamAV scans listing media and private claim evidence before storage; production operators must monitor signature freshness, scanner health, and scan failures. Private claim evidence is stored outside the public uploads mount and requires participant or administrator authorization to download. Local disk media storage is not sufficient for production scale or private evidence. The current migration baseline should be reviewed against any real production database before rollout.
+The API supports local filesystem storage for development and private S3-compatible object storage for production. To enable object storage, configure `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION`, and (when required by the provider) `OBJECT_STORAGE_ENDPOINT_URL`, `OBJECT_STORAGE_ACCESS_KEY_ID`, and `OBJECT_STORAGE_SECRET_ACCESS_KEY`. The bucket must remain private: Find-X stores public listing media under `public/` and ownership evidence under `private/`, never applies public ACLs, and serves both through API routes. The private evidence route checks claimant/finder/admin authorization before reading the object. Enable bucket versioning, provider-side encryption, lifecycle policies, and least-privilege credentials. Do not grant public bucket access.
+
+The `/health` endpoint is a liveness check. `/health/ready` verifies the database and configured Redis/malware-scanner dependencies and reports the active storage backend without exposing credentials. Point the container/orchestrator health check and external uptime monitoring at `/health/ready`. Monitor ClamAV signature freshness separately; a successful ping alone does not prove signatures are current.
+
+### Backups and restore drills
+
+A one-shot backup service creates a PostgreSQL custom-format dump and a compressed archive of local media. When S3-compatible storage is configured, it also downloads the `public/` and `private/` object prefixes into the media archive. Local backups are retained for the latest 14 backup sets in the `findx_backups` volume.
+
+Run a backup manually with:
+
+```sh
+docker compose --profile backup run --rm backup
+```
+
+For production, schedule that command daily with the host scheduler and set `BACKUP_S3_BUCKET` to a separate, private off-host backup bucket. Give the backup identity read access to the application object bucket and write access only to the backup bucket. Configure versioning/retention on the backup bucket, alert on failed backup jobs, and copy backups to a separate account or region. A local Docker volume is not an off-host backup.
+
+A backup is not proven until restored. On a separate staging environment, copy the selected dump and media archive into the backup volume, then run `CONFIRM_RESTORE=YES docker compose --profile restore run --rm restore --database-dump /backups/findx-db-TIMESTAMP.dump --media-archive /backups/findx-media-TIMESTAMP.tar.gz`. This drops/recreates database objects in the configured database and overwrites matching media objects; use only against a disposable staging target. Run migrations and application checks, verify that private evidence remains inaccessible to unrelated accounts, and record the restore duration and result. Never test destructive restore operations against production. Before rollout, review the baseline migration against the actual production database and complete an independent security review.
+
+ClamAV continues to scan listing media and private claim evidence before storage. Operators must monitor scanner health and signature freshness; the readiness endpoint checks scanner reachability when scanning is required.
 
 
 ## Authentication abuse protection

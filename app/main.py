@@ -2,7 +2,6 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -17,8 +16,9 @@ from app.routers.auth import router as auth_router
 from app.routers.claim_evidence import router as claim_evidence_router
 from app.routers.claims import router as claims_router
 from app.routers.conversations import router as conversations_router
+from app.routers.health import router as health_router
 from app.routers.items import router as items_router
-from app.routers.media import router as media_router, UPLOAD_DIR
+from app.routers.media import router as media_router
 from app.routers.notifications import router as notifications_router
 from app.routers.reports import router as reports_router
 from app.routers.reunions import router as reunions_router
@@ -26,7 +26,7 @@ from app.routers.reunions import router as reunions_router
 app = FastAPI(
     title="Find-X",
     description="A trusted lost-and-found platform that helps reunite people with their belongings.",
-    version="0.14.0",
+    version="0.15.0",
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -48,6 +48,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
+app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(items_router)
 app.include_router(media_router)
@@ -58,8 +59,6 @@ app.include_router(notifications_router)
 app.include_router(reports_router)
 app.include_router(reunions_router)
 app.include_router(admin_router)
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 
 @app.get("/", tags=["General"])

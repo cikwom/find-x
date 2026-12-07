@@ -1,8 +1,10 @@
 import os
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -12,12 +14,9 @@ from app.models.item import Item
 from app.models.media import ItemMedia
 from app.models.user import User
 from app.scanning import scan_upload
+from app.storage import delete_file, local_file_path, read_file, save_file
 
 router = APIRouter(prefix="/items/{item_id}/media", tags=["Item media"])
-
-# Use a persistent mounted directory in containers while keeping a convenient
-# project-local directory for development and tests.
-UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "uploads"))
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
 ALLOWED_TYPES = {
@@ -72,11 +71,9 @@ async def upload_item_media(
         raise HTTPException(status_code=404, detail="Active item listing not found.")
     if item.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Only the listing owner can upload its media.")
-
     content_type = (file.content_type or "").lower()
     if content_type not in ALLOWED_TYPES:
         raise HTTPException(status_code=415, detail="Only JPEG, PNG, WebP, MP4 and WebM files are allowed.")
-
     extension, max_bytes = ALLOWED_TYPES[content_type]
     data = await file.read(max_bytes + 1)
     if not data:
@@ -86,27 +83,49 @@ async def upload_item_media(
     if not valid_signature(content_type, data):
         raise HTTPException(status_code=415, detail="The file content does not match its declared media type.")
     scan_upload(data)
-
     storage_name = f"{uuid.uuid4().hex}{extension}"
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    destination = UPLOAD_DIR / storage_name
-    destination.write_bytes(data)
-
+    save_file(storage_name, data, content_type, private=False)
     record = ItemMedia(
-        item_id=item_id,
-        storage_name=storage_name,
+        item_id=item_id, storage_name=storage_name,
         original_name=Path(file.filename or "upload").name[:255],
-        content_type=content_type,
-        size_bytes=len(data),
+        content_type=content_type, size_bytes=len(data),
     )
     db.add(record)
-    db.commit()
-    db.refresh(record)
+    try:
+        db.commit()
+        db.refresh(record)
+    except Exception:
+        db.rollback()
+        delete_file(storage_name, private=False)
+        raise
     return MediaRead(
-        id=record.id,
-        item_id=record.item_id,
-        url=f"/uploads/{record.storage_name}",
-        original_name=record.original_name,
-        content_type=record.content_type,
+        id=record.id, item_id=record.item_id,
+        url=f"/items/{item_id}/media/{record.id}/file",
+        original_name=record.original_name, content_type=record.content_type,
         size_bytes=record.size_bytes,
     )
+
+
+@router.get("/{media_id}/file")
+def get_item_media(
+    item_id: int,
+    media_id: int,
+    db: Session = Depends(get_db),
+):
+    item = db.get(Item, item_id)
+    record = db.get(ItemMedia, media_id)
+    if item is None or item.status != "active" or item.is_hidden or record is None or record.item_id != item_id:
+        raise HTTPException(status_code=404, detail="Public listing media not found.")
+    path = local_file_path(record.storage_name, private=False)
+    if path is not None:
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="Media file not found.")
+        return FileResponse(path, media_type=record.content_type, headers={
+            "Cache-Control": "public, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+        })
+    data = read_file(record.storage_name, private=False)
+    return Response(content=data, media_type=record.content_type, headers={
+        "Cache-Control": "public, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+    })

@@ -12,6 +12,7 @@ from app.main import app
 from app.routers.items import get_db as get_items_db
 from app.routers.media import get_db as get_media_db
 from app.routers import media as media_router
+from app import storage
 
 engine = create_engine(
     "sqlite://",
@@ -24,7 +25,7 @@ TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=Fals
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     Base.metadata.create_all(bind=engine)
-    monkeypatch.setattr(media_router, "UPLOAD_DIR", tmp_path)
+    monkeypatch.setattr(storage, "LOCAL_PUBLIC_DIR", tmp_path)
 
     def override_get_db():
         db = TestingSessionLocal()
@@ -77,7 +78,10 @@ def test_upload_valid_jpeg(client):
     assert body["item_id"] == item_id
     assert body["content_type"] == "image/jpeg"
     assert body["size_bytes"] == len(content)
-    assert (media_router.UPLOAD_DIR / body["url"].split("/")[-1]).exists()
+    assert (storage.LOCAL_PUBLIC_DIR / next(storage.LOCAL_PUBLIC_DIR.iterdir()).name).exists()
+    downloaded = client.get(body["url"])
+    assert downloaded.status_code == 200
+    assert downloaded.content == content
 
 
 def test_rejects_unsupported_media_type(client):
