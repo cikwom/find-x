@@ -58,6 +58,12 @@ if bucket:
     endpoint = os.getenv("OBJECT_STORAGE_ENDPOINT_URL", "").strip()
     if endpoint:
         client_args["endpoint_url"] = endpoint
+    backup_access_key = os.getenv("BACKUP_S3_ACCESS_KEY_ID", "").strip()
+    backup_secret_key = os.getenv("BACKUP_S3_SECRET_ACCESS_KEY", "").strip()
+    if backup_access_key:
+        client_args["aws_access_key_id"] = backup_access_key
+    if backup_secret_key:
+        client_args["aws_secret_access_key"] = backup_secret_key
     client = boto3.client("s3", **client_args)
     prefix = os.getenv("BACKUP_S3_PREFIX", "findx-backups").strip("/")
     for path in (db_file, media_file):
