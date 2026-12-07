@@ -17,7 +17,14 @@ describe("Find-X home", () => {
     expect(screen.getByRole("button", { name: /I lost something/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /I found something/i })).toBeInTheDocument();
   });
-  it("offers password recovery from the sign-in dialog", () => {\n    render(<App />);\n    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));\n    fireEvent.click(screen.getByRole("button", { name: /forgot password/i }));\n    expect(screen.getByRole("heading", { name: /reset your password/i })).toBeInTheDocument();\n    expect(screen.getByRole("button", { name: /send reset link/i })).toBeInTheDocument();\n  });\n  it("opens the finder claim review workspace for a signed-in member", async () => {
+  it("offers password recovery from the sign-in dialog", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+    fireEvent.click(screen.getByRole("button", { name: /forgot password/i }));
+    expect(screen.getByRole("heading", { name: /reset your password/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /send reset link/i })).toBeInTheDocument();
+  });
+  it("opens the finder claim review workspace for a signed-in member", async () => {
     sessionStorage.setItem("findx_token", "test-token");
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

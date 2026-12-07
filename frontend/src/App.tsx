@@ -274,7 +274,7 @@ function App() {
 
   async function resendVerification() {
     try {
-      const result = await api<{ message: string }>("/auth/resend-verification", { method: "POST" });
+      const result = await api<{ message: string }>("/auth/resend-verification", { method: "POST", body: JSON.stringify({ email: user?.email || email }) });
       setNotice(result.message);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not resend the verification email.");
