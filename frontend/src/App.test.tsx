@@ -20,7 +20,7 @@ describe("Find-X home", () => {
   });
   it("offers password recovery from the sign-in dialog", () => {
     render(<App />);
-    fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: /sign in/i }));
+    fireEvent.click(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: /sign in/i }));
     fireEvent.click(screen.getByRole("button", { name: /forgot password/i }));
     expect(screen.getByRole("heading", { name: /reset your password/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /send reset link/i })).toBeInTheDocument();
