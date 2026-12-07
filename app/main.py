@@ -9,11 +9,12 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from app.limiter import limiter
 from app.models import (  # noqa: F401 - register model metadata
-    AbuseReport, AuditLog, Claim, Conversation, ConversationMessage, Item, ItemMedia,
-    Notification, Reunion, User,
+    AbuseReport, AuditLog, Claim, ClaimEvidence, Conversation, ConversationMessage,
+    Item, ItemMedia, Notification, Reunion, User,
 )
 from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
+from app.routers.claim_evidence import router as claim_evidence_router
 from app.routers.claims import router as claims_router
 from app.routers.conversations import router as conversations_router
 from app.routers.items import router as items_router
@@ -25,7 +26,7 @@ from app.routers.reunions import router as reunions_router
 app = FastAPI(
     title="Find-X",
     description="A trusted lost-and-found platform that helps reunite people with their belongings.",
-    version="0.10.0",
+    version="0.13.0",
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -51,6 +52,7 @@ app.include_router(auth_router)
 app.include_router(items_router)
 app.include_router(media_router)
 app.include_router(claims_router)
+app.include_router(claim_evidence_router)
 app.include_router(conversations_router)
 app.include_router(notifications_router)
 app.include_router(reports_router)

@@ -45,9 +45,11 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:8080}
       UPLOAD_DIR: /srv/findx/uploads
+      PRIVATE_EVIDENCE_DIR: /srv/findx/private-evidence
       RATE_LIMIT_STORAGE_URI: ${RATE_LIMIT_STORAGE_URI:-redis://redis:6379/0}
     volumes:
       - findx_uploads:/srv/findx/uploads
+      - findx_private_evidence:/srv/findx/private-evidence
     networks:
       - app
       - data
@@ -87,6 +89,7 @@ services:
 volumes:
   findx_db:
   findx_uploads:
+  findx_private_evidence:
 
 networks:
   app:
