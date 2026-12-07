@@ -8,7 +8,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from app.limiter import limiter
 from app.models import (  # noqa: F401 - register model metadata
-    AbuseReport, AuditLog, Claim, ClaimEvidence, Conversation, ConversationMessage,
+    AbuseReport, AuditLog, Claim, ClaimEvidence, Conversation, ConversationMessage, EmailActionToken,
     Item, ItemMedia, Notification, Reunion, User,
 )
 from app.routers.admin import router as admin_router

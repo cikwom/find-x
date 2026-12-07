@@ -74,6 +74,8 @@ The Compose stack requires a ClamAV service to be healthy before the API starts 
 ## API capabilities
 
 - `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`: account access and profile preferences.
+- `POST /auth/verify-email`, `POST /auth/resend-verification`: expiring, single-use email verification.
+- `POST /auth/forgot-password`, `POST /auth/reset-password`: privacy-preserving password recovery with one-time tokens.
 - `POST /items`, `GET /items`, `GET /items/facets`, `GET /items/{id}`: reporting and public discovery.
 - `POST /items/{id}/media`, `GET /items/{id}/media/{media_id}/file`: owner-only uploads and public active-listing media delivery through the API.
 - `POST /claims`, `GET /claims/me`, `GET /claims/review`, `POST /claims/{id}/decision`: private ownership evidence and finder review.
@@ -121,3 +123,8 @@ ClamAV continues to scan listing media and private claim evidence before storage
 The API applies per-IP throttling to account creation (3 attempts per hour) and login (5 attempts per minute). Requests exceeding a limit receive HTTP 429 and a `Retry-After` response header.
 
 Local development defaults to in-process memory. The Docker Compose deployment configures Redis-backed shared rate-limit storage, so login and registration limits are consistent across backend workers and replicas that use the same Redis instance. Keep Redis on a private network, add authentication/TLS when connecting across hosts, and do not expose its port publicly. A trusted API gateway should still enforce edge-level abuse controls.
+
+
+## Email verification and password recovery
+
+Verification and reset links use cryptographically random, expiring, single-use tokens; only SHA-256 token hashes are stored. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS`, and `FRONTEND_URL` to deliver messages. Existing accounts are migrated as verified. Set `REQUIRE_EMAIL_VERIFICATION=true` only after SMTP delivery has been tested to require email verification before sign-in. Password-reset requests return the same response whether or not an account exists. The Docker Compose default leaves enforcement disabled until email delivery is configured.

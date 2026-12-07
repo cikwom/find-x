@@ -2,7 +2,7 @@ name: Find-X checks
 
 on:
   push:
-    branches: ["main", "feature/**"]
+    branches: ["main", "feature/**", "fix/**"]
   pull_request:
     branches: ["main"]
 
