@@ -67,9 +67,9 @@ The frontend stores its bearer token in session storage and clears it when the s
 3. Run `docker compose up --build -d`.
 4. Open `http://localhost:8080`.
 
-PostgreSQL data, public listing media, and private ownership evidence are stored in separate Docker volumes. Redis provides shared rate-limit storage and is reachable only on the internal data network. The backend container runs `alembic upgrade head` before starting FastAPI. Neither the database nor Redis is exposed on a public host port.
+PostgreSQL data, public listing media, private ownership evidence, and ClamAV signatures are stored in separate Docker volumes. Redis provides shared rate-limit storage and is reachable only on the internal data network. ClamAV runs on a separate private scanning network and is not published to the host. The backend container runs `alembic upgrade head` before starting FastAPI. Neither the database nor Redis is exposed on a public host port.
 
-For public deployment, terminate HTTPS at a trusted reverse proxy/load balancer, restrict database network access, use managed backups and restore drills, set the correct `FRONTEND_ORIGINS`, and configure rate limiting and upload scanning. Do not expose the database port publicly.
+The Compose stack requires a ClamAV service to be healthy before the API starts accepting uploads. The scanner image downloads and refreshes signature databases; allow sufficient startup time and budget approximately 4 GB of RAM for ClamAV. Uploads fail closed if the scanner is unavailable. For public deployment, terminate HTTPS at a trusted reverse proxy/load balancer, restrict database network access, use managed backups and restore drills, set the correct `FRONTEND_ORIGINS`, and configure gateway-level rate limiting. Do not expose the database, Redis, or ClamAV ports publicly.
 
 ## API capabilities
 
@@ -93,7 +93,7 @@ Passwords are hashed with Argon2 and access tokens expire. Set a strong persiste
 
 ## Remaining production work
 
-Email verification, password reset, malware scanning, private object storage for larger deployments, production monitoring, backup/restore drills, and independent security testing remain outstanding. Private claim evidence is stored outside the public uploads mount and requires participant or administrator authorization to download. Local disk media storage is not sufficient for production scale or private evidence. The current migration baseline should be reviewed against any real production database before rollout.
+Email verification, password reset, private object storage for larger deployments, production monitoring, backup/restore drills, and independent security testing remain outstanding. ClamAV scans listing media and private claim evidence before storage; production operators must monitor signature freshness, scanner health, and scan failures. Private claim evidence is stored outside the public uploads mount and requires participant or administrator authorization to download. Local disk media storage is not sufficient for production scale or private evidence. The current migration baseline should be reviewed against any real production database before rollout.
 
 
 ## Authentication abuse protection

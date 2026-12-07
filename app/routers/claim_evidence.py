@@ -14,6 +14,7 @@ from app.models.claim import Claim
 from app.models.claim_evidence import ClaimEvidence
 from app.models.item import Item
 from app.models.user import User
+from app.scanning import scan_upload
 
 router = APIRouter(prefix="/claims/{claim_id}/evidence", tags=["Private claim evidence"])
 
@@ -105,6 +106,7 @@ async def upload_claim_evidence(
         raise HTTPException(status_code=413, detail="Evidence files must be 10 MB or smaller.")
     if not valid_signature(content_type, data):
         raise HTTPException(status_code=415, detail="The file content does not match its declared type.")
+    scan_upload(data)
 
     storage_name = f"{uuid.uuid4().hex}{ALLOWED_TYPES[content_type]}"
     PRIVATE_EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
