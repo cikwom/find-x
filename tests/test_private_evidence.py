@@ -11,6 +11,7 @@ from app.auth import get_db
 from app.database import Base
 from app.main import app
 from app.routers import claim_evidence as evidence_router
+from app import storage
 from app.routers.items import get_db as get_items_db
 
 engine = create_engine(
@@ -23,7 +24,7 @@ TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=Fals
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(evidence_router, "PRIVATE_EVIDENCE_DIR", tmp_path / "private")
+    monkeypatch.setattr(storage, "LOCAL_PRIVATE_DIR", tmp_path / "private")
     Base.metadata.create_all(bind=engine)
 
     def override_get_db():
