@@ -84,6 +84,27 @@ class UserCreate(BaseModel):
         return value
 
 
+class EmailAddressRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def normalise_email(cls, value: str) -> str:
+        value = value.strip().lower()
+        if "@" not in value or value.startswith("@") or value.endswith("@"):
+            raise ValueError("Enter a valid email address.")
+        return value
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+class PasswordResetRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
 class UserProfileUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=2, max_length=80)
     in_app_notifications_enabled: bool | None = None
@@ -106,6 +127,7 @@ class UserRead(BaseModel):
     email: str
     display_name: str
     in_app_notifications_enabled: bool
+    email_verified: bool
     created_at: datetime
 
 

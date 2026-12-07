@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
-type User = { id: number; email: string; display_name: string; in_app_notifications_enabled: boolean };
+type User = { id: number; email: string; display_name: string; in_app_notifications_enabled: boolean; email_verified: boolean };
 type Item = {
   id: number; name: string; description: string; category: string; location: string;
   date_reported: string; item_type: "lost" | "found"; status: "active" | "resolved";
@@ -51,10 +51,12 @@ function App() {
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState("");
   const [itemType, setItemType] = useState("found");
-  const [authMode, setAuthMode] = useState<"login" | "register" | null>(null);
+  const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "reset" | "resend" | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [reportType, setReportType] = useState<"lost" | "found">("lost");
@@ -148,6 +150,16 @@ function App() {
   }
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const verificationToken = params.get("verify_email");
+    const passwordToken = params.get("reset_password");
+    if (verificationToken) {
+      api("/auth/verify-email", { method: "POST", body: JSON.stringify({ token: verificationToken }) })
+        .then(() => setNotice("Your email is verified. You can now sign in."))
+        .catch((err) => setError(err instanceof Error ? err.message : "Could not verify your email."));
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+    if (passwordToken) { setResetToken(passwordToken); setAuthMode("reset"); window.history.replaceState({}, "", window.location.pathname); }
     loadItems("", "found");
     const token = sessionStorage.getItem("findx_token");
     if (token) {
@@ -209,11 +221,40 @@ function App() {
     event.preventDefault();
     setError("");
     try {
+      if (authMode === "resend") {
+        const result = await api<{ message: string }>("/auth/resend-verification", { method: "POST", body: JSON.stringify({ email }) });
+        setNotice(result.message);
+        setAuthMode("login");
+        return;
+      }
+      if (authMode === "forgot") {
+        const result = await api<{ message: string }>("/auth/forgot-password", {
+          method: "POST", body: JSON.stringify({ email }),
+        });
+        setNotice(result.message);
+        setAuthMode("login");
+        return;
+      }
+      if (authMode === "reset") {
+        const result = await api<{ message: string }>("/auth/reset-password", {
+          method: "POST", body: JSON.stringify({ token: resetToken, new_password: newPassword }),
+        });
+        setNotice(result.message);
+        setPassword("");
+        setNewPassword("");
+        setAuthMode("login");
+        return;
+      }
       if (authMode === "register") {
-        await api<User>("/auth/register", {
+        const created = await api<User>("/auth/register", {
           method: "POST",
           body: JSON.stringify({ email, display_name: displayName, password }),
         });
+        if (!created.email_verified) {
+          setNotice("Account created. Check your inbox for the verification link before signing in.");
+          setAuthMode(null);
+          return;
+        }
       }
       const token = await api<{ access_token: string }>("/auth/login", {
         method: "POST",
@@ -227,7 +268,16 @@ function App() {
       setAuthMode(null);
       setNotice("You're signed in. Welcome to Find-X.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not sign in.");
+      setError(err instanceof Error ? err.message : "Could not complete the account request.");
+    }
+  }
+
+  async function resendVerification() {
+    try {
+      const result = await api<{ message: string }>("/auth/resend-verification", { method: "POST" });
+      setNotice(result.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resend the verification email.");
     }
   }
 
@@ -524,7 +574,7 @@ function App() {
         </section>}
 
         {tab === "profile" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Your account</span><h1>Profile settings</h1><p>Keep your account details and notification preferences up to date.</p></div>
-          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : <form className="form-card compact-form" onSubmit={saveProfile}><label>Email<input value={user.email} disabled /></label><label>Display name<input value={profileName} onChange={(e) => setProfileName(e.target.value)} required minLength={2} /></label><label className="checkbox-line"><input type="checkbox" checked={notificationsEnabled} onChange={(e) => setNotificationsEnabled(e.target.checked)} /> Receive in-app notifications</label><button className="button button-dark">Save settings</button></form>}
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : <form className="form-card compact-form" onSubmit={saveProfile}><label>Email<input value={user.email} disabled /></label>{!user.email_verified && <div className="verification-note"><p>Your email address is not verified yet. Verify it to keep your account protected.</p><button type="button" className="button button-outline" onClick={resendVerification}>Resend verification email</button></div>}<label>Display name<input value={profileName} onChange={(e) => setProfileName(e.target.value)} required minLength={2} /></label><label className="checkbox-line"><input type="checkbox" checked={notificationsEnabled} onChange={(e) => setNotificationsEnabled(e.target.checked)} /> Receive in-app notifications</label><button className="button button-dark">Save settings</button></form>}
         </section>}
 
         {tab === "admin" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Trust and safety</span><h1>Admin overview</h1><p>Moderation tools are available only to administrator accounts.</p></div>
@@ -534,7 +584,7 @@ function App() {
 
       <footer><span className="brand"><span className="brand-mark">f</span>find<span className="brand-x">-x</span></span><p>Made for the moments when things find their way home.</p><small>Find-X · Community care, with privacy at its heart.</small></footer>
 
-      {authMode && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setAuthMode(null)}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="modal-close" onClick={() => setAuthMode(null)} aria-label="Close">×</button><span className="eyebrow">Welcome to Find-X</span><h2 id="auth-title">{authMode === "login" ? "Good to have you back" : "Create your account"}</h2><form onSubmit={submitAuth}>{authMode === "register" && <label>Your name<input required minLength={2} value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></label>}<label>Email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label><label>Password<input required type="password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="button button-dark button-large">{authMode === "login" ? "Sign in" : "Create account"}</button></form><p className="switch-auth">{authMode === "login" ? "New to Find-X?" : "Already have an account?"} <button onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}>{authMode === "login" ? "Create an account" : "Sign in"}</button></p></section></div>}
+      {authMode && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setAuthMode(null)}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="modal-close" onClick={() => setAuthMode(null)} aria-label="Close">×</button><span className="eyebrow">Welcome to Find-X</span><h2 id="auth-title">{authMode === "login" ? "Good to have you back" : authMode === "register" ? "Create your account" : authMode === "forgot" ? "Reset your password" : authMode === "resend" ? "Resend verification" : "Choose a new password"}</h2><form onSubmit={submitAuth}>{authMode === "register" && <label>Your name<input required minLength={2} value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></label>}{authMode !== "reset" && <label>Email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>}{(authMode === "login" || authMode === "register") && <label>Password<input required type="password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} /></label>}{authMode === "reset" && <label>New password<input required type="password" minLength={10} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label>}<button className="button button-dark button-large">{authMode === "login" ? "Sign in" : authMode === "register" ? "Create account" : authMode === "forgot" ? "Send reset link" : authMode === "resend" ? "Send verification link" : "Save new password"}</button></form>{authMode === "login" && <><p className="switch-auth"><button onClick={() => setAuthMode("forgot")}>Forgot password?</button></p><p className="switch-auth"><button onClick={() => setAuthMode("resend")}>Resend verification email</button></p></>}<p className="switch-auth">{authMode === "register" ? "Already have an account?" : authMode === "login" ? "New to Find-X?" : "Remembered your password?"} <button onClick={() => setAuthMode("login")}>{authMode === "register" ? "Sign in" : "Back to sign in"}</button></p></section></div>}
 
       {claimTarget && <div className="modal-backdrop"><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="claim-title"><button className="modal-close" onClick={() => setClaimTarget(null)} aria-label="Close">×</button><span className="eyebrow">Private ownership check</span><h2 id="claim-title">Is this your {claimTarget.name.toLowerCase()}?</h2><p>Tell the finder something that is not visible in the public listing. Never rely on public details alone.</p><form onSubmit={submitClaim}><label>Evidence type<select value={evidenceType} onChange={(e) => setEvidenceType(e.target.value)}><option value="distinctive_features">Distinctive marks or features</option><option value="receipt">Receipt or proof of purchase</option><option value="serial_number">Serial number or IMEI</option><option value="pre_loss_photo">Pre-loss photograph</option><option value="other">Other private knowledge</option></select></label><label>Private evidence<textarea required minLength={20} maxLength={4000} rows={4} value={evidenceDetails} onChange={(e) => setEvidenceDetails(e.target.value)} placeholder="Describe a unique detail only the rightful owner would know..." /></label><label className="evidence-upload">Attach private proof (optional)<input type="file" accept=".pdf,image/jpeg,image/png,image/webp" multiple onChange={(e) => setClaimFiles(selectClaimEvidenceFiles(Array.from(e.target.files || [])))} /><small>PDF, JPEG, PNG or WebP · up to 10 MB each · maximum five files</small></label>{claimFiles.length > 0 && <p className="selected-evidence">{claimFiles.map((file) => file.name).join(" · ")}</p>}<button className="button button-dark button-large">Send private claim</button></form></section></div>}
     </div>
