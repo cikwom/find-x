@@ -67,7 +67,7 @@ The frontend stores its bearer token in session storage and clears it when the s
 3. Run `docker compose up --build -d`.
 4. Open `http://localhost:8080`.
 
-PostgreSQL data and uploaded listing media are persisted in Docker volumes. Redis provides shared rate-limit storage and is reachable only on the internal data network. The backend container runs `alembic upgrade head` before starting FastAPI. Neither the database nor Redis is exposed on a public host port.
+PostgreSQL data, public listing media, and private ownership evidence are stored in separate Docker volumes. Redis provides shared rate-limit storage and is reachable only on the internal data network. The backend container runs `alembic upgrade head` before starting FastAPI. Neither the database nor Redis is exposed on a public host port.
 
 For public deployment, terminate HTTPS at a trusted reverse proxy/load balancer, restrict database network access, use managed backups and restore drills, set the correct `FRONTEND_ORIGINS`, and configure rate limiting and upload scanning. Do not expose the database port publicly.
 
@@ -77,6 +77,7 @@ For public deployment, terminate HTTPS at a trusted reverse proxy/load balancer,
 - `POST /items`, `GET /items`, `GET /items/facets`, `GET /items/{id}`: reporting and public discovery.
 - `POST /items/{id}/media`: owner-only image/video uploads.
 - `POST /claims`, `GET /claims/me`, `POST /claims/{id}/decision`: private ownership evidence and finder review.
+- `POST /claims/{id}/evidence`, `GET /claims/{id}/evidence`, `GET /claims/{id}/evidence/{evidence_id}/download`: private claim evidence files, visible only to the claimant, listing finder, and administrators.
 - `GET/POST /conversations`, `GET/POST /conversations/{id}/messages`: participant-only messaging.
 - `PUT /conversations/{id}/handover`, `POST /conversations/{id}/handover/confirm`: mutual handover.
 - `GET /notifications/me`, `POST /notifications/{id}/read`, `POST /notifications/read-all`: private in-app notifications.
@@ -92,7 +93,7 @@ Passwords are hashed with Argon2 and access tokens expire. Set a strong persiste
 
 ## Remaining production work
 
-Email verification, password reset, distributed rate limiting, secure private evidence attachments, malware scanning, private object storage, production monitoring, backup/restore drills, and independent security testing remain outstanding. Local disk media storage is not sufficient for production scale or private evidence. The current migration baseline should be reviewed against any real production database before rollout.
+Email verification, password reset, malware scanning, private object storage for larger deployments, production monitoring, backup/restore drills, and independent security testing remain outstanding. Private claim evidence is stored outside the public uploads mount and requires participant or administrator authorization to download. Local disk media storage is not sufficient for production scale or private evidence. The current migration baseline should be reviewed against any real production database before rollout.
 
 
 ## Authentication abuse protection

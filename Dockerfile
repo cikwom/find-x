@@ -3,13 +3,14 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    UPLOAD_DIR=/srv/findx/uploads
+    UPLOAD_DIR=/srv/findx/uploads \
+    PRIVATE_EVIDENCE_DIR=/srv/findx/private-evidence
 
 WORKDIR /app
 
 RUN groupadd --system findx \
     && useradd --system --gid findx --home-dir /app --shell /usr/sbin/nologin findx \
-    && mkdir -p /srv/findx/uploads \
+    && mkdir -p /srv/findx/uploads /srv/findx/private-evidence \
     && chown -R findx:findx /app /srv/findx
 
 COPY requirements.txt ./

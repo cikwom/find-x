@@ -19,6 +19,8 @@ foundx.db
 # User-generated local media
 media/
 uploads/
+private_evidence/
+
 
 # Node
 node_modules/
