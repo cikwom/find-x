@@ -73,7 +73,9 @@ The Compose stack requires a ClamAV service to be healthy before the API starts 
 
 ## API capabilities
 
-- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`: account access and profile preferences.\n- `POST /auth/verify-email`, `POST /auth/resend-verification`: expiring one-time email verification.\n- `POST /auth/forgot-password`, `POST /auth/reset-password`: privacy-preserving password recovery with one-time reset tokens.
+- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`: account access and profile preferences.
+- `POST /auth/verify-email`, `POST /auth/resend-verification`: expiring one-time email verification.
+- `POST /auth/forgot-password`, `POST /auth/reset-password`: privacy-preserving password recovery with one-time reset tokens.
 - `POST /items`, `GET /items`, `GET /items/facets`, `GET /items/{id}`: reporting and public discovery.
 - `POST /items/{id}/media`: owner-only image/video uploads.
 - `POST /claims`, `GET /claims/me`, `GET /claims/review`, `POST /claims/{id}/decision`: private ownership evidence and finder review.
