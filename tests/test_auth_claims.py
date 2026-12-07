@@ -22,6 +22,7 @@ TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=Fals
 
 @pytest.fixture()
 def client():
+    limiter.enabled = False
     limiter.reset()
     Base.metadata.create_all(bind=engine)
 
@@ -38,6 +39,7 @@ def client():
         yield test_client
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
+    limiter.enabled = False
     limiter.reset()
 
 
@@ -106,6 +108,7 @@ def test_login_rejects_wrong_password(client):
 
 
 def test_login_is_rate_limited(client):
+    limiter.enabled = True
     for _ in range(5):
         response = client.post("/auth/login", data={
             "username": "missing@example.com",
@@ -121,6 +124,7 @@ def test_login_is_rate_limited(client):
 
 
 def test_registration_is_rate_limited(client):
+    limiter.enabled = True
     for index in range(3):
         response = client.post("/auth/register", json={
             "email": f"user{index}@example.com",
