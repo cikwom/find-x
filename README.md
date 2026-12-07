@@ -93,3 +93,10 @@ Passwords are hashed with Argon2 and access tokens expire. Set a strong persiste
 ## Remaining production work
 
 Email verification, password reset, distributed rate limiting, secure private evidence attachments, malware scanning, private object storage, production monitoring, backup/restore drills, and independent security testing remain outstanding. Local disk media storage is not sufficient for production scale or private evidence. The current migration baseline should be reviewed against any real production database before rollout.
+
+
+## Authentication abuse protection
+
+The API applies per-IP throttling to account creation (3 attempts per hour) and login (5 attempts per minute). Requests exceeding a limit receive HTTP 429 and a `Retry-After` response header.
+
+The current limiter uses in-process memory and is appropriate only as a basic guard for a single API process. Before running multiple workers or replicas, configure shared Redis-backed rate-limit storage or equivalent limits at a trusted API gateway. Do not rely on in-memory limits as the sole production abuse-control layer.

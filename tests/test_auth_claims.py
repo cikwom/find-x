@@ -9,6 +9,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base
 from app.main import app
 from app.auth import get_db as get_auth_db
+from app.limiter import limiter
 from app.routers.items import get_db as get_items_db
 
 engine = create_engine(
@@ -21,6 +22,7 @@ TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=Fals
 
 @pytest.fixture()
 def client():
+    limiter.reset()
     Base.metadata.create_all(bind=engine)
 
     def override_get_db():
@@ -36,6 +38,7 @@ def client():
         yield test_client
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
+    limiter.reset()
 
 
 def register_and_login(client, email="owner@example.com"):
@@ -100,6 +103,37 @@ def test_login_rejects_wrong_password(client):
         "password": "incorrect-password",
     })
     assert response.status_code == 401
+
+
+def test_login_is_rate_limited(client):
+    for _ in range(5):
+        response = client.post("/auth/login", data={
+            "username": "missing@example.com",
+            "password": "incorrect-password",
+        })
+        assert response.status_code == 401
+    limited = client.post("/auth/login", data={
+        "username": "missing@example.com",
+        "password": "incorrect-password",
+    })
+    assert limited.status_code == 429
+    assert "Retry-After" in limited.headers
+
+
+def test_registration_is_rate_limited(client):
+    for index in range(3):
+        response = client.post("/auth/register", json={
+            "email": f"user{index}@example.com",
+            "display_name": "New User",
+            "password": "a-long-test-password",
+        })
+        assert response.status_code == 201
+    limited = client.post("/auth/register", json={
+        "email": "fourth@example.com",
+        "display_name": "New User",
+        "password": "a-long-test-password",
+    })
+    assert limited.status_code == 429
 
 
 def test_claim_requires_authentication(client):

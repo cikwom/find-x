@@ -3,7 +3,11 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
+from app.limiter import limiter
 from app.models import (  # noqa: F401 - register model metadata
     AbuseReport, AuditLog, Claim, Conversation, ConversationMessage, Item, ItemMedia,
     Notification, Reunion, User,
@@ -21,8 +25,11 @@ from app.routers.reunions import router as reunions_router
 app = FastAPI(
     title="Find-X",
     description="A trusted lost-and-found platform that helps reunite people with their belongings.",
-    version="0.9.0",
+    version="0.10.0",
 )
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
 
 allowed_origins = [
     origin.strip()
