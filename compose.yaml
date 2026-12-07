@@ -8,10 +8,31 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - findx_db:/var/lib/postgresql/data
+    networks:
+      - data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-findx} -d ${POSTGRES_DB:-findx}"]
       interval: 5s
       timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
       retries: 12
 
   backend:
@@ -24,8 +45,12 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:8080}
       UPLOAD_DIR: /srv/findx/uploads
+      RATE_LIMIT_STORAGE_URI: ${RATE_LIMIT_STORAGE_URI:-redis://redis:6379/0}
     volumes:
       - findx_uploads:/srv/findx/uploads
+    networks:
+      - app
+      - data
     read_only: true
     tmpfs:
       - /tmp
@@ -35,6 +60,8 @@ services:
       - ALL
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
@@ -51,6 +78,8 @@ services:
     restart: unless-stopped
     ports:
       - "8080:80"
+    networks:
+      - app
     depends_on:
       backend:
         condition: service_healthy
@@ -58,3 +87,8 @@ services:
 volumes:
   findx_db:
   findx_uploads:
+
+networks:
+  app:
+  data:
+    internal: true

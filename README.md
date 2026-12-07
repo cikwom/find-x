@@ -40,14 +40,14 @@ Users can report suspicious or inappropriate listings. Administrators can review
 6. Secure messaging and safe handover — complete.
 7. User profiles, notifications, and successful reunions — complete.
 8. Admin dashboard API, moderation, and audit controls — complete; a full admin workspace and further security hardening remain future improvements.
-9. Frontend, migrations, integration tests, and deployment readiness — in progress.
+9. Frontend, migrations, integration tests, and deployment readiness — complete; production hardening continues.
 
 ## Technology
 
 - Backend: Python 3.12+, FastAPI, SQLAlchemy, Alembic, PostgreSQL or SQLite
 - Frontend: React, TypeScript, Vite
 - Tests: pytest, Vitest, React Testing Library
-- Deployment: Docker, Docker Compose, Nginx, PostgreSQL
+- Deployment: Docker, Docker Compose, Nginx, PostgreSQL, Redis
 
 ## Local full-stack development
 
@@ -67,7 +67,7 @@ The frontend stores its bearer token in session storage and clears it when the s
 3. Run `docker compose up --build -d`.
 4. Open `http://localhost:8080`.
 
-PostgreSQL data and uploaded listing media are persisted in Docker volumes. The backend container runs `alembic upgrade head` before starting FastAPI. The database is not exposed on a public host port.
+PostgreSQL data and uploaded listing media are persisted in Docker volumes. Redis provides shared rate-limit storage and is reachable only on the internal data network. The backend container runs `alembic upgrade head` before starting FastAPI. Neither the database nor Redis is exposed on a public host port.
 
 For public deployment, terminate HTTPS at a trusted reverse proxy/load balancer, restrict database network access, use managed backups and restore drills, set the correct `FRONTEND_ORIGINS`, and configure rate limiting and upload scanning. Do not expose the database port publicly.
 
@@ -99,4 +99,4 @@ Email verification, password reset, distributed rate limiting, secure private ev
 
 The API applies per-IP throttling to account creation (3 attempts per hour) and login (5 attempts per minute). Requests exceeding a limit receive HTTP 429 and a `Retry-After` response header.
 
-The current limiter uses in-process memory and is appropriate only as a basic guard for a single API process. Before running multiple workers or replicas, configure shared Redis-backed rate-limit storage or equivalent limits at a trusted API gateway. Do not rely on in-memory limits as the sole production abuse-control layer.
+Local development defaults to in-process memory. The Docker Compose deployment configures Redis-backed shared rate-limit storage, so login and registration limits are consistent across backend workers and replicas that use the same Redis instance. Keep Redis on a private network, add authentication/TLS when connecting across hosts, and do not expose its port publicly. A trusted API gateway should still enforce edge-level abuse controls.
