@@ -82,6 +82,8 @@ def test_upload_valid_jpeg(client):
     downloaded = client.get(body["url"])
     assert downloaded.status_code == 200
     assert downloaded.content == content
+    legacy_url = f"/uploads/{next(storage.LOCAL_PUBLIC_DIR.iterdir()).name}"
+    assert client.get(legacy_url).content == content
 
 
 def test_rejects_unsupported_media_type(client):
