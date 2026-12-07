@@ -23,8 +23,16 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-findx}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-findx}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:8080}
+      UPLOAD_DIR: /srv/findx/uploads
     volumes:
       - findx_uploads:/srv/findx/uploads
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       db:
         condition: service_healthy

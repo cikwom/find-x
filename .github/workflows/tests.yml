@@ -42,3 +42,11 @@ jobs:
         run: npm test
       - name: Build frontend
         run: npm run build
+
+  backend-container:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build hardened backend image
+        run: docker build --tag findx-backend:ci .
