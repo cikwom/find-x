@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import App from "./App";
 
 describe("Find-X home", () => {
   beforeEach(() => {
+    window.history.replaceState({}, "", "/");
     sessionStorage.clear();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
       ok: true,
@@ -19,7 +20,7 @@ describe("Find-X home", () => {
   });
   it("offers password recovery from the sign-in dialog", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+    fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: /sign in/i }));
     fireEvent.click(screen.getByRole("button", { name: /forgot password/i }));
     expect(screen.getByRole("heading", { name: /reset your password/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /send reset link/i })).toBeInTheDocument();
