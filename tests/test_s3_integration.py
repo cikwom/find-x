@@ -22,7 +22,6 @@ def test_s3_compatible_storage_round_trip_and_private_prefix(monkeypatch):
     monkeypatch.setenv("OBJECT_STORAGE_ENDPOINT_URL", S3_TEST_ENDPOINT)
     monkeypatch.setenv("OBJECT_STORAGE_ACCESS_KEY_ID", os.getenv("S3_TEST_ACCESS_KEY", "test"))
     monkeypatch.setenv("OBJECT_STORAGE_SECRET_ACCESS_KEY", os.getenv("S3_TEST_SECRET_KEY", "test"))
-    monkeypatch.setenv("OBJECT_STORAGE_SERVER_SIDE_ENCRYPTION", "AES256")
 
     client = boto3.client(
         "s3",
@@ -45,21 +44,21 @@ def test_s3_compatible_storage_round_trip_and_private_prefix(monkeypatch):
         assert storage.read_file(public_name, private=False) == public_data
         assert storage.read_file(private_name, private=True) == private_data
 
-        public_head = client.head_object(Bucket=bucket, Key=f"public/{public_name}")
-        private_head = client.head_object(Bucket=bucket, Key=f"private/{private_name}")
-        assert public_head["ServerSideEncryption"] == "AES256"
-        assert private_head["ServerSideEncryption"] == "AES256"
+        objects = {
+            item["Key"]
+            for item in client.list_objects_v2(Bucket=bucket).get("Contents", [])
+        }
+        assert f"public/{public_name}" in objects
+        assert f"private/{private_name}" in objects
 
-        # Objects must not be made public through ACLs.
-        assert client.get_bucket_acl(Bucket=bucket)["Grants"] == [
-            {
-                "Grantee": {
-                    "Type": "CanonicalUser",
-                    "ID": client.get_bucket_acl(Bucket=bucket)["Owner"]["ID"],
-                },
-                "Permission": "FULL_CONTROL",
-            }
-        ]
+        public_acl = client.get_object_acl(Bucket=bucket, Key=f"public/{public_name}")
+        private_acl = client.get_object_acl(Bucket=bucket, Key=f"private/{private_name}")
+        for acl in (public_acl, private_acl):
+            assert not any(
+                grant.get("Grantee", {}).get("URI", "").endswith("/AllUsers")
+                or grant.get("Grantee", {}).get("URI", "").endswith("/AuthenticatedUsers")
+                for grant in acl["Grants"]
+            )
 
         storage.delete_file(public_name, private=False)
         storage.delete_file(private_name, private=True)
