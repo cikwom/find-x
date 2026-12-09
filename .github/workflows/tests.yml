@@ -57,6 +57,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
+      - name: Install PostgreSQL client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
       - name: Install backend dependencies
         run: python -m pip install -r requirements.txt
       - name: Start S3-compatible S3Mock service
@@ -69,7 +73,7 @@ jobs:
             sleep 2
           done
           curl --fail --silent http://localhost:9090/favicon.ico
-      - name: Run backend, PostgreSQL, SMTP, and S3 integration tests
+      - name: Run backend, PostgreSQL, SMTP, S3, and backup/restore integration tests
         run: python -m pytest -q
 
   frontend-checks:

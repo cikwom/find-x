@@ -26,12 +26,14 @@ env["PGPASSWORD"] = env["POSTGRES_PASSWORD"]
 subprocess.run([
     "pg_restore", "--clean", "--if-exists", "--no-owner", "--exit-on-error",
     "--host", env.get("POSTGRES_HOST", "db"),
+    "--port", env.get("POSTGRES_PORT", "5432"),
     "--username", env.get("POSTGRES_USER", "findx"),
     "--dbname", env.get("POSTGRES_DB", "findx"),
     str(dump),
 ], env=env, check=True)
 
-target = pathlib.Path("/restore-target").resolve()
+target = pathlib.Path(os.getenv("RESTORE_TARGET_DIR", "/restore-target")).resolve()
+target.mkdir(parents=True, exist_ok=True)
 with tarfile.open(media, "r:gz") as archive:
     archive.extractall(path=target, filter="data")
 
