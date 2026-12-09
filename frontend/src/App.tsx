@@ -46,6 +46,7 @@ async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("findx_theme") === "dark" ? "dark" : "light");
   const [tab, setTab] = useState("discover");
   const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
@@ -148,6 +149,11 @@ function App() {
       setError(err instanceof Error ? err.message : "Could not load listings.");
     }
   }
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("findx_theme", theme);
+  }, [theme]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -469,6 +475,7 @@ function App() {
           </select>}
         </nav>
         <div className="account-actions">
+          <button className="theme-toggle" type="button" onClick={() => setTheme((current) => current === "light" ? "dark" : "light")} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`} aria-pressed={theme === "dark"}><span aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span><span className="theme-toggle-label">{theme === "light" ? "Dark" : "Light"}</span></button>
           {user ? <><span className="welcome-user">Hello, {user.display_name}</span><button className="button button-outline" onClick={signOut}>Sign out</button></> :
             <button className="button button-dark" onClick={() => setAuthMode("login")}>Sign in</button>}
         </div>
@@ -483,12 +490,12 @@ function App() {
             <div className="hero-copy">
               <span className="eyebrow">A little care can bring things home</span>
               <h1>Lost something?<br /><em>Found something?</em></h1>
-              <p>Every belonging has a story. Find-X helps people reconnect with the things that matter, safely and simply.</p>
+              <p>Whether something has gone missing or you’ve found an item, you’re in the right place. Browse nearby listings or share a find — we’ll help with the next step.</p>
               <div className="hero-actions">
                 <button className="button button-dark button-large" onClick={() => { setReportType("lost"); setTab("report"); if (!user) setAuthMode("login"); }}>I lost something</button>
                 <button className="button button-light button-large" onClick={() => { setReportType("found"); setTab("report"); if (!user) setAuthMode("login"); }}>I found something</button>
               </div>
-              <div className="trust-note"><span>✳</span> Private ownership checks · Safe handovers · Community care</div>
+              <div className="trust-note"><span>✳</span> No pressure. Just a simple way to help good things find their way home.</div>
             </div>
             <div className="hero-art" aria-hidden="true">
               <div className="art-orbit orbit-one"></div><div className="art-orbit orbit-two"></div>
