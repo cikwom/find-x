@@ -490,7 +490,7 @@ function App() {
             <div className="hero-copy">
               <span className="eyebrow">A little care can bring things home</span>
               <h1>Lost something?<br /><em>Found something?</em></h1>
-              <p>Lost something? Found something? You’re in the right place. Browse nearby listings or share a find — we’ll help with the next step.</p>
+              <p>Whether something has gone missing or you’ve found an item, you’re in the right place. Browse nearby listings or share a find — we’ll help with the next step.</p>
               <div className="hero-actions">
                 <button className="button button-dark button-large" onClick={() => { setReportType("lost"); setTab("report"); if (!user) setAuthMode("login"); }}>I lost something</button>
                 <button className="button button-light button-large" onClick={() => { setReportType("found"); setTab("report"); if (!user) setAuthMode("login"); }}>I found something</button>
