@@ -18,7 +18,8 @@ media_file = backup_dir / f"findx-media-{stamp}.tar.gz"
 env = os.environ.copy()
 env["PGPASSWORD"] = env["POSTGRES_PASSWORD"]
 subprocess.run([
-    "pg_dump", "--host", env.get("POSTGRES_HOST", "db"),
+    os.getenv("PG_DUMP_BIN", "pg_dump"), "--host", env.get("POSTGRES_HOST", "db"),
+    "--port", env.get("POSTGRES_PORT", "5432"),
     "--username", env.get("POSTGRES_USER", "findx"),
     "--dbname", env.get("POSTGRES_DB", "findx"),
     "--format=custom", "--no-owner", "--file", str(db_file),
@@ -46,9 +47,10 @@ with tempfile.TemporaryDirectory(prefix="findx-backup-") as temporary:
                 destination = object_root / key
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 client.download_file(source_bucket, key, str(destination))
+    source_root = pathlib.Path(os.getenv("BACKUP_SOURCE_DIR", "/backup-source"))
     with tarfile.open(media_file, "w:gz") as archive:
         for name in ("uploads", "private-evidence"):
-            source = pathlib.Path("/backup-source") / name
+            source = source_root / name
             if source.exists():
                 archive.add(source, arcname=name)
         if source_bucket and object_root.exists():
