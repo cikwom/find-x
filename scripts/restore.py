@@ -24,7 +24,7 @@ if backup_dir not in dump.parents or backup_dir not in media.parents or not dump
 env = os.environ.copy()
 env["PGPASSWORD"] = env["POSTGRES_PASSWORD"]
 subprocess.run([
-    "pg_restore", "--clean", "--if-exists", "--no-owner", "--exit-on-error",
+    os.getenv("PG_RESTORE_BIN", "pg_restore"), "--clean", "--if-exists", "--no-owner", "--exit-on-error",
     "--host", env.get("POSTGRES_HOST", "db"),
     "--port", env.get("POSTGRES_PORT", "5432"),
     "--username", env.get("POSTGRES_USER", "findx"),

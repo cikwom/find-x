@@ -18,7 +18,7 @@ media_file = backup_dir / f"findx-media-{stamp}.tar.gz"
 env = os.environ.copy()
 env["PGPASSWORD"] = env["POSTGRES_PASSWORD"]
 subprocess.run([
-    "pg_dump", "--host", env.get("POSTGRES_HOST", "db"),
+    os.getenv("PG_DUMP_BIN", "pg_dump"), "--host", env.get("POSTGRES_HOST", "db"),
     "--port", env.get("POSTGRES_PORT", "5432"),
     "--username", env.get("POSTGRES_USER", "findx"),
     "--dbname", env.get("POSTGRES_DB", "findx"),
