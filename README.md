@@ -128,3 +128,27 @@ Local development defaults to in-process memory. The Docker Compose deployment c
 ## Email verification and password recovery
 
 Verification and reset links use cryptographically random, expiring, single-use tokens; only SHA-256 token hashes are stored. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS`, and `FRONTEND_URL` to deliver messages. Existing accounts are migrated as verified. Set `REQUIRE_EMAIL_VERIFICATION=true` only after SMTP delivery has been tested to require email verification before sign-in. Password-reset requests return the same response whether or not an account exists. The Docker Compose default leaves enforcement disabled until email delivery is configured.
+
+## Managed PostgreSQL provisioning (Neon)
+
+The Find-X Neon project has been provisioned for the production database setup:
+
+- Neon project: `find-x`
+- Project ID: `steep-silence-94214790`
+- Region: AWS Europe Central 1 (Frankfurt), `aws-eu-central-1`
+- PostgreSQL version: 17
+- Default branch: `main`
+- Database: `findx`
+
+**Provisioned does not mean connected or production-ready.** The database was verified to be reachable in Neon, but it is currently empty: application tables have not yet been created and the Find-X Alembic migrations have not been applied.
+
+### Next steps before using Neon
+
+1. Retrieve the pooled runtime connection string and the direct/unpooled migration connection string from Neon. Store both only in the deployment environment's secret manager; never commit them or paste them into issues, logs, or chat.
+2. Configure the application runtime `DATABASE_URL` with the pooled connection string. Use the direct connection for schema migrations and backup/restore operations where appropriate.
+3. Confirm the deployment environment has the required PostgreSQL TLS settings and network access.
+4. Take a fresh backup if migrating any existing data. Do not assume the empty Neon database contains local development data.
+5. Review the Alembic migration history, apply `alembic upgrade head` to the intended Neon database, and verify the resulting schema and application persistence with a smoke test.
+6. Keep public deployment postponed until the external SMTP provider, private object-storage bucket, off-site backup target, and deployment secrets are configured and verified.
+
+Do not enable production traffic until migrations, persistence, backups, private evidence access, and readiness checks have been verified against the real managed services.
