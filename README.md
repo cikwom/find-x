@@ -152,3 +152,17 @@ The Find-X Neon project has been provisioned for the production database setup:
 6. Keep public deployment postponed until the external SMTP provider, private object-storage bucket, off-site backup target, and deployment secrets are configured and verified.
 
 Do not enable production traffic until migrations, persistence, backups, private evidence access, and readiness checks have been verified against the real managed services.
+
+### Running the Neon migration workflow
+
+A manually triggered GitHub Actions workflow is available at `.github/workflows/neon-migrations.yml`.
+
+Before running it:
+
+1. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**.
+2. Add a secret named `NEON_DATABASE_URL` containing the **direct/unpooled** connection string for the Neon `findx` database. Copy it from the Neon dashboard; do not add quotes or commit it to the repository.
+3. Open **Actions → Neon database migrations → Run workflow**, select the `main` branch, and run it.
+4. Confirm the workflow completes and reports the expected Alembic revision `0003_email_action_tokens`.
+5. Verify the resulting tables in Neon before configuring any application runtime.
+
+The workflow is manual-only, restricted to dispatches on `main`, serialized to prevent concurrent migration runs, and uses the repository secret as the process `DATABASE_URL`. It does not expose the connection string in workflow output. Use the pooled Neon connection string for the application runtime later; do not use the direct migration connection as the normal web-app pool.
