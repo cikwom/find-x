@@ -64,7 +64,7 @@ describe("Find-X home", () => {
     fireEvent.click(await screen.findByRole("button", { name: /view details/i }));
     expect(screen.getByRole("dialog", { name: /black backpack/i })).toBeInTheDocument();
     expect(screen.getByText("Wuse 2, Abuja")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /this might be mine/i })).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog", { name: /black backpack/i })).getByRole("button", { name: /this might be mine/i })).toBeInTheDocument();
   });
 
   it("explains that browsing is public and offers a simple account path for reporting", () => {
