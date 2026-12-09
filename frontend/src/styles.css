@@ -314,3 +314,104 @@ footer small { font-size: 10px; }
   .theme-toggle-label { display: none; }
   .account-actions { gap: 8px; }
 }
+
+
+/* Nigerian identity, clearer public access and accessibility refinements */
+:root {
+  --nigeria-green: #008751;
+  --nigeria-deep: #006b40;
+  --nigeria-white: #ffffff;
+}
+.topbar { position: relative; }
+.topbar::after {
+  content: "";
+  position: absolute;
+  height: 4px;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  background: linear-gradient(to right, #008751 0 33.333%, #fff 33.333% 66.666%, #008751 66.666% 100%);
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 24px -3vw 18px;
+  pointer-events: none;
+  opacity: .24;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(0,135,81,.24) 1px, transparent 1.8px),
+    linear-gradient(135deg, transparent 48%, rgba(0,135,81,.06) 49%, rgba(0,135,81,.06) 51%, transparent 52%);
+  background-size: 22px 22px, 54px 54px;
+  mask-image: linear-gradient(90deg, #000, transparent 78%);
+}
+.eyebrow { color: var(--nigeria-deep); }
+.button-dark { background: var(--nigeria-green); }
+.button-dark:hover { background: var(--nigeria-deep); }
+.brand-mark { background: var(--nigeria-green); }
+.brand-x { color: var(--nigeria-green); }
+.topbar nav button:hover, .topbar nav .nav-active { color: var(--nigeria-deep); background: #e8f3ec; }
+.footer-flag {
+  display: flex;
+  width: 54px;
+  height: 30px;
+  margin: 18px auto 12px;
+  overflow: hidden;
+  border: 1px solid rgba(0,0,0,.08);
+  border-radius: 4px;
+}
+.footer-flag span { flex: 1; }
+.footer-flag span:first-child, .footer-flag span:last-child { background: #008751; }
+.footer-flag span:nth-child(2) { background: #fff; }
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 30;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fff;
+  color: #064b30;
+  font-weight: 700;
+  box-shadow: 0 3px 12px rgba(0,0,0,.15);
+}
+.skip-link:focus { top: 10px; }
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #d5a93a;
+  outline-offset: 3px;
+}
+.topbar nav button { min-height: 44px; }
+.field-hint { display: inline; color: var(--muted); font-size: 11px; font-weight: 400; }
+.auth-prompt { display: grid; justify-items: center; gap: 12px; }
+.auth-prompt .hero-actions { justify-content: center; margin: 8px 0; }
+.auth-prompt > small { color: var(--muted); }
+.listing-detail dl { display: grid; gap: 10px; margin: 0; }
+.listing-detail dl div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.listing-detail dt { color: var(--muted); font-size: 12px; }
+.listing-detail dd { margin: 0; color: var(--forest); font-size: 13px; font-weight: 700; text-align: right; }
+.listing-detail > p { color: var(--muted); line-height: 1.7; white-space: pre-wrap; }
+.listing-detail { max-height: min(88vh, 720px); overflow-y: auto; }
+:root[data-theme="dark"] .topbar::after { opacity: .9; }
+:root[data-theme="dark"] .eyebrow { color: #a7c8ae; }
+:root[data-theme="dark"] .button-dark { background: #167b50; color: #fff; }
+:root[data-theme="dark"] .button-dark:hover { background: #0d6842; }
+:root[data-theme="dark"] .brand-mark { background: #167b50; color: #fff; }
+:root[data-theme="dark"] .brand-x { color: #8fbea0; }
+:root[data-theme="dark"] .listing-detail dt { color: #a5b7a8; }
+:root[data-theme="dark"] .listing-detail dd { color: #e1eee2; }
+@media (max-width: 600px) {
+  .topbar { height: auto; min-height: 66px; flex-wrap: wrap; padding: 10px 14px 12px; }
+  .topbar nav { order: 3; width: 100%; justify-content: center; }
+  .topbar nav button { padding: 8px 10px; font-size: 12px; }
+  .account-actions { margin-left: auto; }
+  .hero::before { inset: 8px -12px; background-size: 18px 18px, 42px 42px; }
+  .auth-prompt .hero-actions { width: 100%; flex-direction: column; }
+  .auth-prompt .hero-actions .button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
