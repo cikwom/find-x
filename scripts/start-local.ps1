@@ -47,7 +47,7 @@ if ($LASTEXITCODE -ne 0) { throw "Database migration failed. The local preview w
 $PythonLiteral = ConvertTo-PSLiteral $VenvPython
 $RootLiteral = ConvertTo-PSLiteral $Root
 $FrontendLiteral = ConvertTo-PSLiteral $Frontend
-$BackendCommand = "Set-Location -LiteralPath $RootLiteral; \`$env:APP_ENV='development'; Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue; Remove-Item Env:OBJECT_STORAGE_BUCKET -ErrorAction SilentlyContinue; Remove-Item Env:CLAMAV_HOST -ErrorAction SilentlyContinue; \`$env:RATE_LIMIT_STORAGE_URI='memory://'; \`$env:REQUIRE_MALWARE_SCAN='true'; \`$env:FRONTEND_ORIGINS='http://localhost:5173,http://127.0.0.1:5173'; & $PythonLiteral -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
+$BackendCommand = "Set-Location -LiteralPath $RootLiteral; `$env:APP_ENV='development'; Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue; Remove-Item Env:OBJECT_STORAGE_BUCKET -ErrorAction SilentlyContinue; Remove-Item Env:CLAMAV_HOST -ErrorAction SilentlyContinue; `$env:RATE_LIMIT_STORAGE_URI='memory://'; `$env:REQUIRE_MALWARE_SCAN='true'; `$env:FRONTEND_ORIGINS='http://localhost:5173,http://127.0.0.1:5173'; & $PythonLiteral -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
 $FrontendCommand = "Set-Location -LiteralPath $FrontendLiteral; npm.cmd run dev -- --host 127.0.0.1"
 Write-Host "Starting API and website in separate PowerShell windows..." -ForegroundColor Cyan
 Start-Process -FilePath "powershell.exe" -WorkingDirectory $Root -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $BackendCommand)
