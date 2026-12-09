@@ -69,7 +69,7 @@ The frontend stores its bearer token in session storage and clears it when the s
 
 PostgreSQL data, public listing media, private ownership evidence, and ClamAV signatures are stored in separate Docker volumes. Redis provides shared rate-limit storage and is reachable only on the internal data network. ClamAV runs on a separate private scanning network and is not published to the host. The backend container runs `alembic upgrade head` before starting FastAPI. Neither the database nor Redis is exposed on a public host port.
 
-The Compose stack requires a ClamAV service to be healthy before the API starts accepting uploads. The scanner image downloads and refreshes signature databases; allow sufficient startup time and budget approximately 4 GB of RAM for ClamAV. Uploads fail closed if the scanner is unavailable. For public deployment, terminate HTTPS at a trusted reverse proxy/load balancer, restrict database network access, use managed backups and restore drills, set the correct `FRONTEND_ORIGINS`, and configure gateway-level rate limiting. Do not expose the database, Redis, or ClamAV ports publicly.
+The Compose stack requires a ClamAV service to be healthy before the API starts accepting uploads. The scanner image downloads and refreshes signature databases; allow sufficient startup time and budget approximately 4 GB of RAM for ClamAV. Uploads fail closed if the scanner is unavailable or its signature database is older than the configured freshness threshold. The default maximum signature age is 48 hours; tune `CLAMAV_MAX_SIGNATURE_AGE_HOURS` for your update policy. The `/health/ready` response reports scanner status, signature freshness, database version, and signature age. For public deployment, terminate HTTPS at a trusted reverse proxy/load balancer, restrict database network access, use managed backups and restore drills, set the correct `FRONTEND_ORIGINS`, and configure gateway-level rate limiting. Do not expose the database, Redis, or ClamAV ports publicly.
 
 ## API capabilities
 
@@ -87,7 +87,7 @@ The Compose stack requires a ClamAV service to be healthy before the API starts 
 - `POST /reports`, `GET /reports/me`: listing abuse reports.
 - `/admin/*`: administrator overview, user controls, claim/report review, item visibility, and audit logs.
 
-- `GET /health`: process liveness; `GET /health/ready`: database, Redis, scanner, and storage readiness.
+- `GET /health`: process liveness; `GET /health/ready`: database, Redis, scanner, signature freshness, and storage readiness.
 
 ## Database and security notes
 
@@ -99,7 +99,7 @@ Passwords are hashed with Argon2 and access tokens expire. Set a strong persiste
 
 The API supports local filesystem storage for development and private S3-compatible object storage for production. To enable object storage, configure `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION`, and (when required by the provider) `OBJECT_STORAGE_ENDPOINT_URL`, `OBJECT_STORAGE_ACCESS_KEY_ID`, and `OBJECT_STORAGE_SECRET_ACCESS_KEY`. The bucket must remain private: Find-X stores public listing media under `public/` and ownership evidence under `private/`, never applies public ACLs, and serves both through API routes. The private evidence route checks claimant/finder/admin authorization before reading the object. Enable bucket versioning, provider-side encryption, lifecycle policies, and least-privilege credentials. Do not grant public bucket access.
 
-The `/health` endpoint is a liveness check. `/health/ready` verifies the database and configured Redis/malware-scanner dependencies and reports the active storage backend without exposing credentials. Point the container/orchestrator health check and external uptime monitoring at `/health/ready`. Monitor ClamAV signature freshness separately; a successful ping alone does not prove signatures are current.
+The `/health` endpoint is a liveness check. `/health/ready` verifies the database and configured Redis/malware-scanner dependencies and reports the active storage backend without exposing credentials. It also parses the ClamAV signature database timestamp from the daemon's VERSION response and reports its version and age. When `REQUIRE_MALWARE_SCAN=true`, readiness fails if the scanner is unreachable, the signature date cannot be parsed, or signatures exceed `CLAMAV_MAX_SIGNATURE_AGE_HOURS`. Uploads are rejected under the same stale/unknown-signature conditions, even if clamd responds to PING. Monitor `/health/ready` and alert on HTTP 503 or a signature age approaching the configured limit.
 
 ### Backups and restore drills
 
@@ -115,7 +115,7 @@ For production, schedule that command daily with the host scheduler and set `BAC
 
 A backup is not proven until restored. On a separate staging environment, copy the selected dump and media archive into the backup volume, then run `CONFIRM_RESTORE=YES docker compose --profile restore run --rm restore --database-dump /backups/findx-db-TIMESTAMP.dump --media-archive /backups/findx-media-TIMESTAMP.tar.gz`. This drops/recreates database objects in the configured database and overwrites matching media objects; use only against a disposable staging target. Run migrations and application checks, verify that private evidence remains inaccessible to unrelated accounts, and record the restore duration and result. Never test destructive restore operations against production. Before rollout, review the baseline migration against the actual production database and complete an independent security review.
 
-ClamAV continues to scan listing media and private claim evidence before storage. Operators must monitor scanner health and signature freshness; the readiness endpoint checks scanner reachability when scanning is required.
+ClamAV scans listing media and private claim evidence before storage. Signature age is checked before each required upload scan and by the readiness endpoint. The default freshness window is 48 hours; adjust it only after considering the update cadence and risk of the deployment.
 
 
 ## Authentication abuse protection
