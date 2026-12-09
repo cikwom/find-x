@@ -415,3 +415,6 @@ footer small { font-size: 10px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.report-privacy-note { margin: 0; padding: 12px 14px; border-left: 3px solid var(--nigeria-green); border-radius: 7px; background: #edf5ee; color: #506a57; font-size: 12px; line-height: 1.6; }
+:root[data-theme="dark"] .report-privacy-note { background: #243329; color: #c5d4c7; }
