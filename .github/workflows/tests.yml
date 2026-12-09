@@ -32,10 +32,20 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 12
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       PYTHONPATH: .
       RATE_LIMIT_STORAGE_URI: redis://localhost:6379/0
       TEST_POSTGRES_URL: postgresql+psycopg://findx:ci-test-database-password@localhost:5432/findx_test
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      SMTP_FROM_EMAIL: noreply@findx.test
+      SMTP_USE_TLS: "false"
+      MAILPIT_API_URL: http://localhost:8025
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -46,7 +56,7 @@ jobs:
           cache: "pip"
       - name: Install backend dependencies
         run: python -m pip install -r requirements.txt
-      - name: Run backend, SQLite migration, and PostgreSQL integration tests
+      - name: Run backend, PostgreSQL, and SMTP delivery integration tests
         run: python -m pytest -q
 
   frontend-checks:
