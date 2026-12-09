@@ -602,8 +602,8 @@ function App() {
   );
 }
 
-function AuthPrompt({ onSignIn, onRegister }: { onSignIn: () => void; onRegister: () => void }) {
-  return <div className="empty-state auth-prompt"><h3>A quick account keeps your report safe</h3><p>You can browse and search Find-X without registering. To publish a lost or found report, create a free account so people can contact you securely and ownership claims stay protected.</p><div className="hero-actions"><button className="button button-dark" onClick={onRegister}>Create free account</button><button className="button button-outline" onClick={onSignIn}>I already have an account</button></div><small>No account is needed to browse public listings.</small></div>;
+function AuthPrompt({ onSignIn, onRegister }: { onSignIn: () => void; onRegister?: () => void }) {
+  return <div className="empty-state auth-prompt"><h3>A quick account keeps your report safe</h3><p>You can browse and search Find-X without registering. To publish a lost or found report, create a free account so people can contact you securely and ownership claims stay protected.</p><div className="hero-actions"><button className="button button-dark" onClick={onRegister || onSignIn}>Create free account</button><button className="button button-outline" onClick={onSignIn}>I already have an account</button></div><small>No account is needed to browse public listings.</small></div>;
 }
 
 export default App;
