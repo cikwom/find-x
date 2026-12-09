@@ -68,6 +68,7 @@ function App() {
   const [dateReported, setDateReported] = useState(new Date().toISOString().slice(0, 10));
   const [files, setFiles] = useState<File[]>([]);
   const [claimTarget, setClaimTarget] = useState<Item | null>(null);
+  const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [evidenceType, setEvidenceType] = useState("distinctive_features");
   const [evidenceDetails, setEvidenceDetails] = useState("");
   const [claims, setClaims] = useState<Claim[]>([]);
@@ -463,12 +464,13 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
+        <a className="skip-link" href="#main-content">Skip to main content</a>
         <a className="brand" href="#" onClick={() => setTab("discover")} aria-label="Find-X home">
           <span className="brand-mark">f</span><span>find<span className="brand-x">-x</span></span>
         </a>
         <nav aria-label="Main navigation">
-          <button className={tab === "discover" ? "nav-active" : ""} onClick={() => setTab("discover")}>Discover</button>
-          <button className={tab === "report" ? "nav-active" : ""} onClick={() => { setTab("report"); if (!user) setAuthMode("login"); }}>Report</button>
+          <button className={tab === "discover" ? "nav-active" : ""} onClick={() => setTab("discover")}>Browse</button>
+          <button className={tab === "report" ? "nav-active" : ""} onClick={() => { setTab("report"); setAuthMode(null); }}>Report an item</button>
           {user && <select className="nav-select" aria-label="Your space" value={tab === "discover" || tab === "report" ? "" : tab} onChange={(e) => setTab(e.target.value)}>
             <option value="">Your space</option>
             {tabs.filter(([key]) => key !== "discover" && key !== "report").map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -481,25 +483,25 @@ function App() {
         </div>
       </header>
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {error && <div className="alert alert-error" role="alert">{error}<button onClick={() => setError("")}>×</button></div>}
         {notice && <div className="alert alert-success" role="status">{notice}<button onClick={() => setNotice("")}>×</button></div>}
 
         {tab === "discover" && <>
           <section className="hero">
             <div className="hero-copy">
-              <span className="eyebrow">A little care can bring things home</span>
-              <h1>Lost something?<br /><em>Found something?</em></h1>
-              <p>Whether something has gone missing or you’ve found an item, you’re in the right place. Browse nearby listings or share a find — we’ll help with the next step.</p>
+              <span className="eyebrow">For communities across Nigeria</span>
+              <h1>Lost something?<br /><em>Let’s bring it home.</em></h1>
+              <p>From Lagos to Kano, Abuja to Port Harcourt — find missing belongings, share something you found, and help your community reunite people with what matters.</p>
               <div className="hero-actions">
-                <button className="button button-dark button-large" onClick={() => { setReportType("lost"); setTab("report"); if (!user) setAuthMode("login"); }}>I lost something</button>
-                <button className="button button-light button-large" onClick={() => { setReportType("found"); setTab("report"); if (!user) setAuthMode("login"); }}>I found something</button>
+                <button className="button button-dark button-large" onClick={() => { setReportType("lost"); setTab("report"); setAuthMode(null); }}>I lost something</button>
+                <button className="button button-light button-large" onClick={() => { setReportType("found"); setTab("report"); setAuthMode(null); }}>I found something</button>
               </div>
-              <div className="trust-note"><span>✳</span> No pressure. Just a simple way to help good things find their way home.</div>
+              <div className="trust-note"><span>✳</span> Browse freely — no account needed to look around.</div>
             </div>
             <div className="hero-art" aria-hidden="true">
               <div className="art-orbit orbit-one"></div><div className="art-orbit orbit-two"></div>
-              <div className="art-card"><span className="art-spark">✳</span><span className="art-leaf">⌁</span><strong>Found.<br />Loved.<br />Returned.</strong><small>Good things find their way home.</small></div>
+              <div className="art-card"><span className="art-spark">✳</span><span className="art-leaf">⌁</span><strong>Find it.<br />Share it.<br />Bring it home.</strong><small>Connecting people and communities across Nigeria.</small></div>
               <span className="floating-dot dot-one"></span><span className="floating-dot dot-two"></span>
             </div>
           </section>
@@ -507,7 +509,7 @@ function App() {
           <section className="discovery-section">
             <div className="section-heading">
               <div><span className="eyebrow">Community listings</span><h2>Explore the latest finds</h2><p>{total} active public listings</p></div>
-              <button className="button button-outline" onClick={() => { setTab("report"); if (!user) setAuthMode("login"); }}>＋ Add a listing</button>
+              <button className="button button-outline" onClick={() => { setTab("report"); setAuthMode(null); }}>＋ Add a listing</button>
             </div>
             <div className="search-row">
               <label className="search-box"><span>⌕</span><input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadItems()} placeholder="Search items, places or descriptions" /></label>
@@ -523,6 +525,7 @@ function App() {
                   <div className="item-meta"><span>{item.category}</span><span>{new Date(item.date_reported).toLocaleDateString()}</span></div>
                   <h3>{item.name}</h3><p>{item.description}</p>
                   <div className="item-location">⌖ {item.location}</div>
+                  <button className="text-action" onClick={() => setSelectedItem(item)}>View details <span>→</span></button>
                   {item.item_type === "found" && <button className="text-action" onClick={() => user ? setClaimTarget(item) : setAuthMode("login")}>This might be mine <span>→</span></button>}
                 </div>
               </article>)}
@@ -533,18 +536,16 @@ function App() {
 
         {tab === "report" && <section className="workspace">
           <div className="workspace-heading"><span className="eyebrow">Share a little detail</span><h1>Tell the community</h1><p>A clear description helps the right person recognise an item.</p></div>
-          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : <form className="form-card" onSubmit={submitReport}>
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} onRegister={() => setAuthMode("register")} /> : <form className="form-card" onSubmit={submitReport}>
             <div className="choice-row">
               <button type="button" className={reportType === "lost" ? "choice selected" : "choice"} onClick={() => setReportType("lost")}>I lost something</button>
               <button type="button" className={reportType === "found" ? "choice selected" : "choice"} onClick={() => setReportType("found")}>I found something</button>
             </div>
             <label>Item name<input required minLength={2} value={reportName} onChange={(e) => setReportName(e.target.value)} placeholder="e.g. Brown leather wallet" /></label>
             <label>Description<textarea required minLength={10} rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe the item and any useful public details..." /></label>
-            <div className="form-columns">
-              <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}><option>Personal belongings</option><option>Electronics</option><option>Documents</option><option>Keys</option><option>Bags</option><option>Clothing</option><option>Accessories</option><option>Other</option></select></label>
-              <label>Date reported<input type="date" required value={dateReported} onChange={(e) => setDateReported(e.target.value)} /></label>
-            </div>
-            <label>Where was it lost or found?<input required minLength={2} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Neighbourhood, landmark or public place" /></label>
+            <label>Category <span className="field-hint">(choose the closest match)</span><select value={category} onChange={(e) => setCategory(e.target.value)}><option>Personal belongings</option><option>Electronics</option><option>Documents</option><option>Keys</option><option>Bags</option><option>Clothing</option><option>Accessories</option><option>Other</option></select></label>
+            <label>Where was it lost or found?<input required minLength={2} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Wuse 2, Abuja or Ikeja, Lagos" /></label>
+            <input type="hidden" value={dateReported} readOnly />
             <label className="upload-zone"><span className="upload-icon">＋</span><strong>Add photos or a short video</strong><small>Use your camera or choose from your gallery. Images up to 10 MB; videos up to 50 MB.</small><input type="file" accept="image/*,video/mp4,video/webm" capture="environment" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} /></label>
             {previews.length > 0 && <div className="preview-grid">{previews.map((preview) => preview.video ?
               <video key={preview.url} src={preview.url} controls /> :
@@ -589,17 +590,19 @@ function App() {
         </section>}
       </main>
 
-      <footer><span className="brand"><span className="brand-mark">f</span>find<span className="brand-x">-x</span></span><p>Made for the moments when things find their way home.</p><small>Find-X · Community care, with privacy at its heart.</small></footer>
+      <footer><span className="brand"><span className="brand-mark">f</span>find<span className="brand-x">-x</span></span><div className="footer-flag" aria-label="Nigerian flag"><span></span><span></span><span></span></div><p>Made for the moments when things find their way home.</p><small>Find-X · Built for communities across Nigeria.</small></footer>
 
       {authMode && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setAuthMode(null)}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="modal-close" onClick={() => setAuthMode(null)} aria-label="Close">×</button><span className="eyebrow">Welcome to Find-X</span><h2 id="auth-title">{authMode === "login" ? "Good to have you back" : authMode === "register" ? "Create your account" : authMode === "forgot" ? "Reset your password" : authMode === "resend" ? "Resend verification" : "Choose a new password"}</h2><form onSubmit={submitAuth}>{authMode === "register" && <label>Your name<input required minLength={2} value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></label>}{authMode !== "reset" && <label>Email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>}{(authMode === "login" || authMode === "register") && <label>Password<input required type="password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} /></label>}{authMode === "reset" && <label>New password<input required type="password" minLength={10} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label>}<button className="button button-dark button-large">{authMode === "login" ? "Sign in" : authMode === "register" ? "Create account" : authMode === "forgot" ? "Send reset link" : authMode === "resend" ? "Send verification link" : "Save new password"}</button></form>{authMode === "login" && <><p className="switch-auth"><button onClick={() => setAuthMode("forgot")}>Forgot password?</button></p><p className="switch-auth"><button onClick={() => setAuthMode("resend")}>Resend verification email</button></p></>}<p className="switch-auth">{authMode === "register" ? "Already have an account?" : authMode === "login" ? "New to Find-X?" : "Remembered your password?"} <button onClick={() => setAuthMode("login")}>{authMode === "register" ? "Sign in" : "Back to sign in"}</button></p></section></div>}
+
+      {selectedItem && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setSelectedItem(null)}><section className="modal-card listing-detail" role="dialog" aria-modal="true" aria-labelledby="listing-title"><button className="modal-close" onClick={() => setSelectedItem(null)} aria-label="Close">×</button><span className="eyebrow">{selectedItem.item_type === "lost" ? "Lost item" : "Found item"} · {selectedItem.category}</span><h2 id="listing-title">{selectedItem.name}</h2><p>{selectedItem.description}</p><dl><div><dt>Location</dt><dd>{selectedItem.location}</dd></div><div><dt>Date reported</dt><dd>{new Date(selectedItem.date_reported).toLocaleDateString()}</dd></div><div><dt>Listing type</dt><dd>{selectedItem.item_type === "lost" ? "Lost" : "Found"}</dd></div></dl>{selectedItem.item_type === "found" && <button className="button button-dark button-large" onClick={() => { const item = selectedItem; setSelectedItem(null); if (user) setClaimTarget(item); else setAuthMode("login"); }}>This might be mine</button>}</section></div>}
 
       {claimTarget && <div className="modal-backdrop"><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="claim-title"><button className="modal-close" onClick={() => setClaimTarget(null)} aria-label="Close">×</button><span className="eyebrow">Private ownership check</span><h2 id="claim-title">Is this your {claimTarget.name.toLowerCase()}?</h2><p>Tell the finder something that is not visible in the public listing. Never rely on public details alone.</p><form onSubmit={submitClaim}><label>Evidence type<select value={evidenceType} onChange={(e) => setEvidenceType(e.target.value)}><option value="distinctive_features">Distinctive marks or features</option><option value="receipt">Receipt or proof of purchase</option><option value="serial_number">Serial number or IMEI</option><option value="pre_loss_photo">Pre-loss photograph</option><option value="other">Other private knowledge</option></select></label><label>Private evidence<textarea required minLength={20} maxLength={4000} rows={4} value={evidenceDetails} onChange={(e) => setEvidenceDetails(e.target.value)} placeholder="Describe a unique detail only the rightful owner would know..." /></label><label className="evidence-upload">Attach private proof (optional)<input type="file" accept=".pdf,image/jpeg,image/png,image/webp" multiple onChange={(e) => setClaimFiles(selectClaimEvidenceFiles(Array.from(e.target.files || [])))} /><small>PDF, JPEG, PNG or WebP · up to 10 MB each · maximum five files</small></label>{claimFiles.length > 0 && <p className="selected-evidence">{claimFiles.map((file) => file.name).join(" · ")}</p>}<button className="button button-dark button-large">Send private claim</button></form></section></div>}
     </div>
   );
 }
 
-function AuthPrompt({ onSignIn }: { onSignIn: () => void }) {
-  return <div className="empty-state"><h3>Sign in to continue</h3><p>You'll need an account to report items, submit claims or message another member.</p><button className="button button-dark" onClick={onSignIn}>Sign in</button></div>;
+function AuthPrompt({ onSignIn, onRegister }: { onSignIn: () => void; onRegister: () => void }) {
+  return <div className="empty-state auth-prompt"><h3>A quick account keeps your report safe</h3><p>You can browse and search Find-X without registering. To publish a lost or found report, create a free account so people can contact you securely and ownership claims stay protected.</p><div className="hero-actions"><button className="button button-dark" onClick={onRegister}>Create free account</button><button className="button button-outline" onClick={onSignIn}>I already have an account</button></div><small>No account is needed to browse public listings.</small></div>;
 }
 
 export default App;
