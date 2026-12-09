@@ -86,6 +86,7 @@ The Compose stack requires a ClamAV service to be healthy before the API starts 
 - `GET /reunions/me`: reunion history.
 - `POST /reports`, `GET /reports/me`: listing abuse reports.
 - `/admin/*`: administrator overview, user controls, claim/report review, item visibility, and audit logs.
+
 - `GET /health`: process liveness; `GET /health/ready`: database, Redis, scanner, signature freshness, and storage readiness.
 
 ## Database and security notes
@@ -116,6 +117,14 @@ A backup is not proven until restored. On a separate staging environment, copy t
 
 ClamAV scans listing media and private claim evidence before storage. Signature age is checked before each required upload scan and by the readiness endpoint. The default freshness window is 48 hours; adjust it only after considering the update cadence and risk of the deployment.
 
+
 ## Authentication abuse protection
 
 The API applies per-IP throttling to account creation (3 attempts per hour) and login (5 attempts per minute). Requests exceeding a limit receive HTTP 429 and a `Retry-After` response header.
+
+Local development defaults to in-process memory. The Docker Compose deployment configures Redis-backed shared rate-limit storage, so login and registration limits are consistent across backend workers and replicas that use the same Redis instance. Keep Redis on a private network, add authentication/TLS when connecting across hosts, and do not expose its port publicly. A trusted API gateway should still enforce edge-level abuse controls.
+
+
+## Email verification and password recovery
+
+Verification and reset links use cryptographically random, expiring, single-use tokens; only SHA-256 token hashes are stored. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS`, and `FRONTEND_URL` to deliver messages. Existing accounts are migrated as verified. Set `REQUIRE_EMAIL_VERIFICATION=true` only after SMTP delivery has been tested to require email verification before sign-in. Password-reset requests return the same response whether or not an account exists. The Docker Compose default leaves enforcement disabled until email delivery is configured.
