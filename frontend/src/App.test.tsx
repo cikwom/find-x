@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import App from "./App";
 
 describe("Find-X home", () => {
   beforeEach(() => {
+    cleanup();
     window.history.replaceState({}, "", "/");
     sessionStorage.clear();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
@@ -61,7 +62,7 @@ describe("Find-X home", () => {
     }));
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /view details/i }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: /black backpack/i })).toBeInTheDocument();
     expect(screen.getByText("Wuse 2, Abuja")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /this might be mine/i })).toBeInTheDocument();
   });
