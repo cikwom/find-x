@@ -2,7 +2,7 @@ name: Find-X checks
 
 on:
   push:
-    branches: ["main", "feature/**", "fix/**"]
+    branches: ["main", "feature/**", "fix/**", "test/**"]
   pull_request:
     branches: ["main"]
 
@@ -10,6 +10,19 @@ jobs:
   backend-tests:
     runs-on: ubuntu-latest
     services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: findx_test
+          POSTGRES_USER: findx
+          POSTGRES_PASSWORD: ci-test-database-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U findx -d findx_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
       redis:
         image: redis:7-alpine
         ports:
@@ -22,6 +35,7 @@ jobs:
     env:
       PYTHONPATH: .
       RATE_LIMIT_STORAGE_URI: redis://localhost:6379/0
+      TEST_POSTGRES_URL: postgresql+psycopg://findx:ci-test-database-password@localhost:5432/findx_test
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -32,7 +46,7 @@ jobs:
           cache: "pip"
       - name: Install backend dependencies
         run: python -m pip install -r requirements.txt
-      - name: Run backend and migration tests
+      - name: Run backend, SQLite migration, and PostgreSQL integration tests
         run: python -m pytest -q
 
   frontend-checks:
