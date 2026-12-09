@@ -3,11 +3,11 @@ import os
 
 import clamd
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import text
 from redis import Redis
-from redis.exceptions import RedisError
+from sqlalchemy import text
 
 from app.database import engine
+from app.email_service import email_is_configured
 from app.storage import storage_backend
 
 router = APIRouter(tags=["Health"])
@@ -20,7 +20,12 @@ def liveness():
 
 @router.get("/health/ready")
 def readiness():
-    checks = {"database": "ok", "redis": "skipped", "malware_scanner": "skipped"}
+    checks = {
+        "database": "ok",
+        "redis": "skipped",
+        "malware_scanner": "skipped",
+        "email_delivery": "skipped",
+    }
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
@@ -50,12 +55,18 @@ def readiness():
     elif scanner_required:
         checks["malware_scanner"] = "unavailable"
 
+    email_required = os.getenv("REQUIRE_EMAIL_VERIFICATION", "false").lower() in {"1", "true", "yes"}
+    if email_required:
+        checks["email_delivery"] = "configured" if email_is_configured() else "unavailable"
+
     checks["file_storage"] = storage_backend()
     required = ["database"]
     if redis_uri and not redis_uri.startswith("memory://"):
         required.append("redis")
     if scanner_required:
         required.append("malware_scanner")
+    if email_required:
+        required.append("email_delivery")
     if any(checks[name] == "unavailable" for name in required):
         raise HTTPException(status_code=503, detail={"status": "not_ready", "checks": checks})
     return {"status": "ready", "checks": checks}
