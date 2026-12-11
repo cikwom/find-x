@@ -9,8 +9,9 @@ type ItemList = { items: Item[]; total: number; limit: number; offset: number };
 type Claim = { id: number; item_id: number; claimant_id: number; evidence_type: string; evidence_details: string; status: string; created_at: string };
 type ClaimEvidenceFile = { id: number; claim_id: number; original_name: string; content_type: string; size_bytes: number; created_at: string; download_url: string };
 type Conversation = {
-  id: number; item_id: number; status: string; handover_location: string | null;
+  id: number; item_id: number; claimant_id: number; finder_id: number; status: string; handover_location: string | null;
   handover_at: string | null; claimant_confirmed: boolean; finder_confirmed: boolean;
+  owner_approved: boolean; owner_approved_at: string | null;
 };
 type Message = { id: number; sender_id: number; body: string; created_at: string };
 type Notice = { id: number; title: string; body: string; is_read: boolean; created_at: string };
@@ -83,6 +84,7 @@ function App() {
   const [messageBody, setMessageBody] = useState("");
   const [handoverLocation, setHandoverLocation] = useState("");
   const [handoverAt, setHandoverAt] = useState("");
+  const [ownerSafetyChecks, setOwnerSafetyChecks] = useState({ evidenceReviewed: false, trustConfirmed: false, publicMeeting: false });
   const [notifications, setNotifications] = useState<Notice[]>([]);
   const [profileName, setProfileName] = useState("");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
@@ -409,6 +411,24 @@ function App() {
     }
   }
 
+  async function approveOwnerConsent() {
+    if (!selectedConversation) return;
+    try {
+      const updated = await api<Conversation>(`/conversations/${selectedConversation}/owner-consent`, {
+        method: "POST",
+        body: JSON.stringify({
+          evidence_reviewed: ownerSafetyChecks.evidenceReviewed,
+          safety_acknowledged: ownerSafetyChecks.trustConfirmed,
+          public_meeting_agreed: ownerSafetyChecks.publicMeeting,
+        }),
+      });
+      setConversations((rows) => rows.map((row) => row.id === updated.id ? updated : row));
+      setNotice("Your safety checks are recorded. You have approved proceeding to a handover discussion.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your handover consent.");
+    }
+  }
+
   async function confirmHandover() {
     if (!selectedConversation) return;
     try {
@@ -574,7 +594,21 @@ function App() {
             <div className="chat-panel">{selectedConversation ? <>
               <div className="message-list">{messages.map((message) => <div key={message.id} className={message.sender_id === user.id ? "message own" : "message"}>{message.body}<small>{new Date(message.created_at).toLocaleString()}</small></div>)}</div>
               <form className="message-compose" onSubmit={sendMessage}><input value={messageBody} onChange={(e) => setMessageBody(e.target.value)} required maxLength={2000} placeholder="Write a private message..." /><button className="button button-dark">Send</button></form>
-              {conversations.find((row) => row.id === selectedConversation)?.status !== "completed" && <div className="handover-card"><strong>Plan a safe handover</strong><form onSubmit={proposeHandover}><input required minLength={5} value={handoverLocation} onChange={(e) => setHandoverLocation(e.target.value)} placeholder="Public handover location" /><input required type="datetime-local" value={handoverAt} onChange={(e) => setHandoverAt(e.target.value)} /><button className="button button-outline">Propose handover</button></form>{conversations.find((row) => row.id === selectedConversation)?.status === "handover_proposed" && <button className="text-action" onClick={confirmHandover}>Confirm item returned →</button>}</div>}
+              {(() => {
+                const activeConversation = conversations.find((row) => row.id === selectedConversation);
+                if (!activeConversation || activeConversation.status === "completed") return null;
+                if (!activeConversation.owner_approved && user?.id === activeConversation.claimant_id) return <div className="owner-consent-card">
+                  <span className="eyebrow">Your final say</span>
+                  <strong>Before you agree to meet</strong>
+                  <p>You are the person claiming ownership. Review the claimant/finder's information and decide whether you feel comfortable proceeding. Find-X cannot guarantee another person's honesty.</p>
+                  <label><input type="checkbox" checked={ownerSafetyChecks.evidenceReviewed} onChange={(e) => setOwnerSafetyChecks((current) => ({ ...current, evidenceReviewed: e.target.checked }))} /> I have reviewed the private ownership evidence and any supporting information.</label>
+                  <label><input type="checkbox" checked={ownerSafetyChecks.trustConfirmed} onChange={(e) => setOwnerSafetyChecks((current) => ({ ...current, trustConfirmed: e.target.checked }))} /> I am comfortable proceeding and understand I can stop or withdraw from the handover at any time.</label>
+                  <label><input type="checkbox" checked={ownerSafetyChecks.publicMeeting} onChange={(e) => setOwnerSafetyChecks((current) => ({ ...current, publicMeeting: e.target.checked }))} /> I will arrange to meet in a safe, public place and will not share my home address or sensitive personal information.</label>
+                  <button className="button button-dark" disabled={!ownerSafetyChecks.evidenceReviewed || !ownerSafetyChecks.trustConfirmed || !ownerSafetyChecks.publicMeeting} onClick={approveOwnerConsent}>I understand — approve proceeding</button>
+                </div>;
+                if (!activeConversation.owner_approved) return <div className="owner-consent-pending" role="status"><strong>Waiting for the owner's decision</strong><p>The item owner must review the safety questions and approve before a handover can be proposed.</p></div>;
+                return <div className="handover-card"><strong>Plan a safe handover</strong><form onSubmit={proposeHandover}><input required minLength={5} value={handoverLocation} onChange={(e) => setHandoverLocation(e.target.value)} placeholder="Public handover location" /><input required type="datetime-local" value={handoverAt} onChange={(e) => setHandoverAt(e.target.value)} /><button className="button button-outline">Propose handover</button></form>{activeConversation.status === "handover_proposed" && <button className="text-action" onClick={confirmHandover}>Confirm item returned →</button>}</div>;
+              })()}
             </> : <div className="empty-state"><h3>Choose a conversation</h3><p>Your private messages will appear here.</p></div>}</div></div>}
         </section>}
 
