@@ -104,6 +104,27 @@ def send_message(
     return message
 
 
+@router.post("/{conversation_id}/owner-consent", response_model=ConversationRead)
+def approve_owner_consent(
+    conversation_id: int,
+    payload: OwnerConsent,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    conversation = get_participant(conversation_id, db, current_user)
+    if current_user.id != conversation.claimant_id:
+        raise HTTPException(status_code=403, detail="Only the person claiming ownership can give final handover consent.")
+    if conversation.status != "open":
+        raise HTTPException(status_code=409, detail="Owner consent must be given before a handover is proposed.")
+    if not (payload.safety_acknowledged and payload.evidence_reviewed and payload.public_meeting_agreed):
+        raise HTTPException(status_code=422, detail="Please confirm all safety checks before approving the handover.")
+    conversation.owner_approved = True
+    conversation.owner_approved_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(conversation)
+    return conversation
+
+
 @router.put("/{conversation_id}/handover", response_model=ConversationRead)
 def propose_handover(
     conversation_id: int,
@@ -114,6 +135,8 @@ def propose_handover(
     conversation = get_participant(conversation_id, db, current_user)
     if conversation.status == "completed":
         raise HTTPException(status_code=409, detail="This handover is already completed.")
+    if not conversation.owner_approved:
+        raise HTTPException(status_code=409, detail="The item owner must review the safety warning and approve the handover first.")
     if payload.handover_at <= datetime.now(timezone.utc):
         raise HTTPException(status_code=422, detail="Handover time must be in the future.")
 
@@ -136,6 +159,8 @@ def confirm_handover(
     conversation = get_participant(conversation_id, db, current_user)
     if conversation.status != "handover_proposed":
         raise HTTPException(status_code=409, detail="There is no active handover proposal.")
+    if not conversation.owner_approved:
+        raise HTTPException(status_code=409, detail="The item owner has not approved this handover.")
     if current_user.id == conversation.claimant_id:
         conversation.claimant_confirmed = True
     else:
