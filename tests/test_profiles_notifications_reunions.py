@@ -180,3 +180,52 @@ def test_successful_reunion_is_recorded_for_both_participants(client):
 
     outsider = account(client, "unrelated@example.com")
     assert client.get("/reunions/me", headers=outsider).json() == []
+
+
+def test_owner_must_explicitly_approve_safety_checks_before_handover(client):
+    finder, claimant, _, claim_id = setup_claim(client)
+    conversation_id = approve_claim(client, finder, claim_id)
+
+    proposal = client.put(
+        f"/conversations/{conversation_id}/handover",
+        headers=finder,
+        json={
+            "handover_location": "Public reception, Abuja City Gate",
+            "handover_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+        },
+    )
+    assert proposal.status_code == 409
+    assert "owner" in proposal.json()["detail"].lower()
+
+    denied = client.post(
+        f"/conversations/{conversation_id}/owner-consent",
+        headers=claimant,
+        json={"evidence_reviewed": True, "safety_acknowledged": True, "public_meeting_agreed": False},
+    )
+    assert denied.status_code == 422
+
+    not_owner = client.post(
+        f"/conversations/{conversation_id}/owner-consent",
+        headers=finder,
+        json={"evidence_reviewed": True, "safety_acknowledged": True, "public_meeting_agreed": True},
+    )
+    assert not_owner.status_code == 403
+
+    approved = client.post(
+        f"/conversations/{conversation_id}/owner-consent",
+        headers=claimant,
+        json={"evidence_reviewed": True, "safety_acknowledged": True, "public_meeting_agreed": True},
+    )
+    assert approved.status_code == 200
+    assert approved.json()["owner_approved"] is True
+    assert approved.json()["owner_approved_at"] is not None
+
+    proposal = client.put(
+        f"/conversations/{conversation_id}/handover",
+        headers=finder,
+        json={
+            "handover_location": "Public reception, Abuja City Gate",
+            "handover_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+        },
+    )
+    assert proposal.status_code == 200
