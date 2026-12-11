@@ -49,16 +49,61 @@ Users can report suspicious or inappropriate listings. Administrators can review
 - Tests: pytest, Vitest, React Testing Library
 - Deployment: Docker, Docker Compose, Nginx, PostgreSQL, Redis
 
-## Local full-stack development
+## Free local preview on Windows (recommended for development)
 
-1. Copy `.env.example` to `.env` and set a long random `SECRET_KEY`.
-2. Install backend packages: `python -m pip install -r requirements.txt`.
-3. Apply migrations: `alembic upgrade head`.
-4. Start the API: `uvicorn app.main:app --reload`.
-5. In another terminal, run `cd frontend`, `npm install`, then `npm run dev`.
-6. Open `http://localhost:5173`. The Vite development server proxies `/api` to `http://127.0.0.1:8000`.
+You do not need Render, Neon, a paid database, or Docker to preview the website. The API uses a local SQLite database by default, and the frontend connects to it through Vite's local proxy.
 
-The frontend stores its bearer token in session storage and clears it when the session is signed out. Set `VITE_API_URL` to the public API origin when the frontend and backend are hosted separately; leave it blank for the same-origin proxy setup.
+**Requirements**
+- Python 3.12 (with the Windows Python Launcher, py)
+- Node.js 20 LTS (includes npm)
+
+**Start Find-X**
+1. Open PowerShell in the project folder.
+2. Allow the script to run in this PowerShell window only:
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+3. Run:
+   .\scripts\start-local.ps1
+4. On the first run, the script creates .venv, installs backend and frontend dependencies, and applies Alembic migrations to the local SQLite database.
+5. It opens two additional PowerShell windows (API and frontend) and opens the website at **http://localhost:5173**.
+
+Useful local addresses:
+- Website: http://localhost:5173
+- API documentation: http://127.0.0.1:8000/docs
+- API liveness: http://127.0.0.1:8000/health
+- Dependency readiness: http://127.0.0.1:8000/health/ready
+
+Keep both app windows open while testing. To stop Find-X, press Ctrl+C in each window. Run the same script again whenever you want to restart it.
+
+**Local safety and data**
+- The launcher deliberately removes any inherited DATABASE_URL and uses the default local foundx.db SQLite file. It does not connect to Neon or any cloud database.
+- Rate limiting uses in-memory storage for this single-machine development preview.
+- Uploaded files are deliberately rejected until a reachable ClamAV scanner with fresh signatures is configured. The launcher sets REQUIRE_MALWARE_SCAN=true; it does not bypass malware scanning to make uploads appear to work.
+- Do not use real personal information, real ownership evidence, or treat this local setup as a production service. The local database and uploaded files are development data, not a managed backup.
+- The API creates a temporary development signing key when one is not supplied, so signing out/in again after restarting the API may be necessary.
+
+**If something does not start**
+- If py -3.12 fails, install Python 3.12 and reopen PowerShell.
+- If npm is not recognised, install Node.js 20 LTS and reopen PowerShell.
+- If port 5173 or 8000 is already in use, close the other app using that port and rerun the launcher.
+- If the API window reports a migration error, leave it open and review the error before trying again; the website will not work until the API starts successfully.
+
+### Manual development commands
+
+For users who prefer to start each part themselves:
+
+1. Create a virtual environment and install backend packages:
+   py -3.12 -m venv .venv
+   .venv\Scripts\python.exe -m pip install -r requirements.txt
+2. In the backend PowerShell window, set local-only environment values and migrate:
+   $env:APP_ENV="development"; $env:RATE_LIMIT_STORAGE_URI="memory://"; $env:REQUIRE_MALWARE_SCAN="true"
+   Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+   .venv\Scripts\python.exe -m alembic upgrade head
+   .venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+3. In a second PowerShell window:
+   cd frontend
+   npm ci
+   npm run dev
+4. Open http://localhost:5173.
 
 ## Docker deployment
 
