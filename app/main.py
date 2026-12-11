@@ -9,7 +9,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from app.limiter import limiter
 from app.models import (  # noqa: F401 - register model metadata
     AbuseReport, AuditLog, Claim, ClaimEvidence, Conversation, ConversationMessage, EmailActionToken,
-    Item, ItemMedia, Notification, Reunion, User,
+    Item, ItemMedia, Notification, Reunion, User, ParticipantIdentityDocument,
 )
 from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
@@ -18,6 +18,7 @@ from app.routers.claims import router as claims_router
 from app.routers.conversations import router as conversations_router
 from app.routers.health import router as health_router
 from app.routers.items import router as items_router
+from app.routers.identity_documents import router as identity_documents_router
 from app.routers.media import router as media_router
 from app.routers.legacy_media import router as legacy_media_router
 from app.routers.notifications import router as notifications_router
@@ -84,6 +85,7 @@ app.include_router(media_router)
 app.include_router(legacy_media_router)
 app.include_router(claims_router)
 app.include_router(claim_evidence_router)
+app.include_router(identity_documents_router)
 app.include_router(conversations_router)
 app.include_router(notifications_router)
 app.include_router(reports_router)
