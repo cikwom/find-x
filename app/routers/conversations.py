@@ -17,6 +17,7 @@ from app.schemas import (
     HandoverProposal,
     MessageCreate,
     MessageRead,
+    OwnerConsent,
 )
 
 router = APIRouter(prefix="/conversations", tags=["Secure messaging and handover"])
