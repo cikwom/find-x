@@ -85,6 +85,12 @@ def approve_claim(client, finder, claim_id):
 
 
 def complete_handover(client, finder, claimant, item_id, conversation_id):
+    consent = client.post(
+        f"/conversations/{conversation_id}/owner-consent",
+        headers=claimant,
+        json={"evidence_reviewed": True, "safety_acknowledged": True, "public_meeting_agreed": True},
+    )
+    assert consent.status_code == 200
     future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
     proposal = client.put(
         f"/conversations/{conversation_id}/handover",
