@@ -117,8 +117,22 @@ def test_messages_are_private_to_conversation_participants(client):
     ).status_code == 403
 
 
+def approve_owner_safety_consent(client, claimant, conversation_id):
+    response = client.post(
+        f"/conversations/{conversation_id}/owner-consent",
+        headers=claimant,
+        json={
+            "evidence_reviewed": True,
+            "safety_acknowledged": True,
+            "public_meeting_agreed": True,
+        },
+    )
+    assert response.status_code == 200
+
+
 def test_handover_requires_both_parties_and_marks_item_returned(client):
     finder, claimant, item_id, conversation_id = setup_approved_claim(client)
+    approve_owner_safety_consent(client, claimant, conversation_id)
     future_time = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
     proposal = client.put(
         f"/conversations/{conversation_id}/handover",
@@ -149,6 +163,7 @@ def test_handover_requires_both_parties_and_marks_item_returned(client):
 
 def test_handover_rejects_timezone_free_or_past_times(client):
     finder, claimant, _, conversation_id = setup_approved_claim(client)
+    approve_owner_safety_consent(client, claimant, conversation_id)
     past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
     response = client.put(
         f"/conversations/{conversation_id}/handover",
