@@ -203,7 +203,15 @@ class ConversationRead(BaseModel):
     handover_at: datetime | None
     claimant_confirmed: bool
     finder_confirmed: bool
+    owner_approved: bool
+    owner_approved_at: datetime | None
     created_at: datetime
+
+
+class OwnerConsent(BaseModel):
+    safety_acknowledged: bool
+    evidence_reviewed: bool
+    public_meeting_agreed: bool
 
 
 class HandoverProposal(BaseModel):

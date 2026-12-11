@@ -418,3 +418,12 @@ footer small { font-size: 10px; }
 
 .report-privacy-note { margin: 0; padding: 12px 14px; border-left: 3px solid var(--nigeria-green); border-radius: 7px; background: #edf5ee; color: #506a57; font-size: 12px; line-height: 1.6; }
 :root[data-theme="dark"] .report-privacy-note { background: #243329; color: #c5d4c7; }
+
+
+.owner-consent-card, .owner-consent-pending { display: grid; gap: 13px; border: 1px solid #d6c69d; border-radius: 14px; padding: 18px; background: #fbf7e9; color: #4d604d; }
+.owner-consent-card > strong, .owner-consent-pending strong { color: #294936; font: 750 15px Manrope,sans-serif; }
+.owner-consent-card p, .owner-consent-pending p { margin: 0; color: #718174; font-size: 12px; line-height: 1.65; }
+.owner-consent-card label { display: flex; align-items: flex-start; gap: 9px; color: #526653; font-size: 12px; line-height: 1.5; }
+.owner-consent-card label input { flex: 0 0 auto; margin-top: 2px; accent-color: #244b37; }
+.owner-consent-card button { justify-self: start; }
+.owner-consent-card button:disabled { cursor: not-allowed; opacity: .5; }

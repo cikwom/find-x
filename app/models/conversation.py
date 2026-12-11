@@ -21,6 +21,8 @@ class Conversation(Base):
     handover_location: Mapped[str | None] = mapped_column(String(200), nullable=True)
     handover_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     claimant_confirmed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    owner_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    owner_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finder_confirmed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False

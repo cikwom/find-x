@@ -211,3 +211,11 @@ Before running it:
 5. Verify the resulting tables in Neon before configuring any application runtime.
 
 The workflow is manual-only, restricted to dispatches on `main`, serialized to prevent concurrent migration runs, and uses the repository secret as the process `DATABASE_URL`. It does not expose the connection string in workflow output. Use the pooled Neon connection string for the application runtime later; do not use the direct migration connection as the normal web-app pool.
+
+
+## Trust & Safety development notes
+
+- The claimant (the person claiming to own a found item) must explicitly approve proceeding before either participant can propose a handover.
+- Owner approval requires confirmation that private evidence was reviewed, the participant is comfortable proceeding, and the meeting will be in a safe public place.
+- This consent is enforced by the API, not only by frontend controls.
+- Identity-document verification and public, consent-based success stories remain separate follow-up phases. Do not collect NIN. Do not expose identity documents or raw identity numbers to other users.
