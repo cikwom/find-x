@@ -36,7 +36,13 @@ def _add_column_if_missing(table_name: str, column: sa.Column) -> None:
 
 def upgrade() -> None:
     bind = op.get_bind()
-    Base.metadata.create_all(bind=bind)
+    # Keep this baseline migration stable: tables introduced by later revisions
+    # must be created by their own migration, not eagerly by the metadata snapshot.
+    baseline_tables = [
+        table for table in Base.metadata.sorted_tables
+        if table.name != "participant_identity_documents"
+    ]
+    Base.metadata.create_all(bind=bind, tables=baseline_tables)
 
     _add_column_if_missing(
         "users",

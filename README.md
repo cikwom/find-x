@@ -219,3 +219,12 @@ The workflow is manual-only, restricted to dispatches on `main`, serialized to p
 - Owner approval requires confirmation that private evidence was reviewed, the participant is comfortable proceeding, and the meeting will be in a safe public place.
 - This consent is enforced by the API, not only by frontend controls.
 - Identity-document verification and public, consent-based success stories remain separate follow-up phases. Do not collect NIN. Do not expose identity documents or raw identity numbers to other users.
+
+
+## Private participant identity documents
+
+After a claim is approved and a conversation is open, each participant may independently submit one identity document for moderator review. Accepted document types are a driver's licence, a utility bill (for example, NEPA/PHCN), or another supported document type. Find-X does not request or collect NIN as part of this workflow.
+
+Identity documents are stored separately from claim evidence in private storage. A participant can see only their own submission status; neither participant can view or download the other's document. Only administrator accounts can list, download, and review identity documents. Uploads are limited to 10 MB and PDF/JPEG/PNG/WebP, checked against file signatures, and passed through the configured malware scanner. If malware scanning is required but unavailable, uploads fail closed.
+
+A moderator's review is a limited document review, not proof of ownership or a guarantee that an identity document is genuine. Do not upload more personal information than necessary. Reviewed documents are eligible for deletion 30 days after review; administrators must run the retention cleanup endpoint, so automatic scheduled deletion is not yet configured. Pending documents are not automatically deleted. Configure a recurring cleanup before using this workflow in production, and publish a privacy notice that explains this retention policy.

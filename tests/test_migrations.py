@@ -23,7 +23,8 @@ def test_migration_creates_complete_schema_on_empty_database(tmp_path, monkeypat
         inspector = inspect(engine)
         tables = set(inspector.get_table_names())
         assert {"users", "items", "claims", "claim_evidence", "conversations", "notifications",
-                "reunions", "abuse_reports", "audit_logs", "email_action_tokens"}.issubset(tables)
+                "reunions", "abuse_reports", "audit_logs", "email_action_tokens",
+                "participant_identity_documents"}.issubset(tables)
         assert {"role", "created_at", "in_app_notifications_enabled", "email_verified"}.issubset(
             {column["name"] for column in inspector.get_columns("users")}
         )
