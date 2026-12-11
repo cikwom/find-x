@@ -3,7 +3,7 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0005_participant_identity_documents"
+revision = "0005_identity_docs"
 down_revision = "0004_owner_handover_consent"
 branch_labels = None
 depends_on = None
