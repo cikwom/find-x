@@ -101,6 +101,12 @@ def test_story_requires_both_consents_and_admin_approval_and_hides_on_withdrawal
             pending = client.get("/admin/success-stories", headers=admin)
             assert pending.status_code == 200
             story_id = pending.json()[0]["id"]
+            unsafe_copy = client.post(f"/admin/success-stories/{story_id}/decision", headers=admin, json={
+                "decision": "approved",
+                "public_title": "Call 08012345678 to return the watch",
+                "public_summary": "Contact finder@example.com or visit https://example.com for this private handover story.",
+            })
+            assert unsafe_copy.status_code == 422
             approved = client.post(f"/admin/success-stories/{story_id}/decision", headers=admin, json={
                 "decision": "approved",
                 "public_title": "A watch finds its way home",
