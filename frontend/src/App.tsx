@@ -494,7 +494,8 @@ function App() {
         }),
       });
       setAdminStories((rows) => rows.filter((row) => row.id !== storyId));
-      setSuccessStories(await api<PublicSuccessStory[]>("/success-stories"));
+      const stories = await api<PublicSuccessStory[]>("/success-stories");
+      setSuccessStories(Array.isArray(stories) ? stories : []);
       setNotice(decision === "approved" ? "The anonymous story is now published." : "The story was rejected and remains private.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not review the success story.");
