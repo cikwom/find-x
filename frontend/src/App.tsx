@@ -178,7 +178,8 @@ function App() {
       window.history.replaceState({}, "", window.location.pathname);
     }
     if (passwordToken) { setResetToken(passwordToken); setAuthMode("reset"); window.history.replaceState({}, "", window.location.pathname); }
-    loadItems("", "found");\n    api<PublicSuccessStory[]>("/success-stories").then(setSuccessStories).catch(() => setSuccessStories([]));
+    loadItems("", "found");
+    api<PublicSuccessStory[]>("/success-stories").then(setSuccessStories).catch(() => setSuccessStories([]));
     const token = sessionStorage.getItem("findx_token");
     if (token) {
       api<User>("/auth/me").then((profile) => {
