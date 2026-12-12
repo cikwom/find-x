@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
+import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -31,6 +32,17 @@ class StoryReview(BaseModel):
     decision: Literal["approved", "rejected"]
     public_title: str | None = Field(default=None, min_length=8, max_length=120)
     public_summary: str | None = Field(default=None, min_length=30, max_length=700)
+
+    @field_validator("public_title", "public_summary")
+    @classmethod
+    def reject_contact_and_identity_details(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        sensitive_pattern = r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}|https?://|www\\.|(?<!\\d)(?:\\+?\\d[\\d\\s().-]{7,}\\d)(?!\\d)"
+        if re.search(sensitive_pattern, value, re.IGNORECASE):
+            raise ValueError("Public stories cannot contain phone numbers, email addresses, or web links.")
+        return value
 
 
 class PublicStory(BaseModel):
