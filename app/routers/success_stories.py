@@ -91,12 +91,17 @@ def get_story_consent(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    reunion, story = _participant_story(reunion_id, db, current_user)
+    reunion = db.get(Reunion, reunion_id)
+    if reunion is None:
+        raise HTTPException(status_code=404, detail="Completed reunion not found.")
+    if current_user.id not in (reunion.finder_id, reunion.claimant_id):
+        raise HTTPException(status_code=403, detail="Only the two reunion participants can manage story consent.")
+    story = db.scalar(select(SuccessStory).where(SuccessStory.reunion_id == reunion_id))
     return ConsentStatus(
         reunion_id=reunion.id,
-        finder_consented=story.finder_consented_at is not None,
-        claimant_consented=story.claimant_consented_at is not None,
-        status=story.status,
+        finder_consented=story is not None and story.finder_consented_at is not None,
+        claimant_consented=story is not None and story.claimant_consented_at is not None,
+        status=story.status if story is not None else "pending",
     )
 
 
