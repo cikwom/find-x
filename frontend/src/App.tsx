@@ -179,7 +179,7 @@ function App() {
     }
     if (passwordToken) { setResetToken(passwordToken); setAuthMode("reset"); window.history.replaceState({}, "", window.location.pathname); }
     loadItems("", "found");
-    api<PublicSuccessStory[]>("/success-stories").then(setSuccessStories).catch(() => setSuccessStories([]));
+    api<PublicSuccessStory[]>("/success-stories").then((rows) => setSuccessStories(Array.isArray(rows) ? rows : [])).catch(() => setSuccessStories([]));
     const token = sessionStorage.getItem("findx_token");
     if (token) {
       api<User>("/auth/me").then((profile) => {
@@ -475,7 +475,8 @@ function App() {
       setNotice(consent
         ? "Your choice is saved. The story stays private until both people consent and an administrator approves it."
         : "Your consent has been withdrawn. The story is no longer public.");
-      setSuccessStories(await api<PublicSuccessStory[]>("/success-stories"));
+      const stories = await api<PublicSuccessStory[]>("/success-stories");
+      setSuccessStories(Array.isArray(stories) ? stories : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update story consent.");
     }
