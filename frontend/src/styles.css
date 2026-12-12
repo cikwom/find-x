@@ -448,3 +448,17 @@ footer small { font-size: 10px; }
   .success-story-grid { grid-template-columns: 1fr; }
   .success-story-card { min-height: 0; }
 }
+
+:root[data-theme="dark"] .success-story-card,
+:root[data-theme="dark"] .success-story-empty,
+:root[data-theme="dark"] .admin-story-card { background: #1c2921; border-color: #34463a; }
+:root[data-theme="dark"] .success-story-card h3,
+:root[data-theme="dark"] .success-story-empty strong,
+:root[data-theme="dark"] .admin-story-card strong { color: #e0eee2; }
+:root[data-theme="dark"] .success-story-card p,
+:root[data-theme="dark"] .success-story-card small,
+:root[data-theme="dark"] .success-story-empty p,
+:root[data-theme="dark"] .admin-story-card p,
+:root[data-theme="dark"] .admin-story-card small { color: #a6b6a9; }
+:root[data-theme="dark"] .admin-story-card input,
+:root[data-theme="dark"] .admin-story-card textarea { background: #111a15; border-color: #405345; color: #e1eee2; }
