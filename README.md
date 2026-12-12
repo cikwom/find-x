@@ -40,7 +40,7 @@ Users can report suspicious or inappropriate listings. Administrators can review
 6. Secure messaging and safe handover — complete.
 7. User profiles, notifications, and successful reunions — complete.
 8. Admin dashboard API, moderation, and audit controls — complete; a full admin workspace and further security hardening remain future improvements.
-9. Frontend, migrations, integration tests, and deployment readiness — complete; production hardening continues.
+9. Frontend, migrations, integration tests, and deployment readiness — complete; production hardening continues.\n10. Public success stories — backend consent, withdrawal, and admin moderation foundation implemented; public landing-page and participant/admin interfaces remain in progress.
 
 ## Technology
 
@@ -128,7 +128,7 @@ The Compose stack requires a ClamAV service to be healthy before the API starts 
 - `GET/POST /conversations`, `GET/POST /conversations/{id}/messages`: participant-only messaging.
 - `PUT /conversations/{id}/handover`, `POST /conversations/{id}/handover/confirm`: mutual handover.
 - `GET /notifications/me`, `POST /notifications/{id}/read`, `POST /notifications/read-all`: private in-app notifications.
-- `GET /reunions/me`: reunion history.
+- `GET /reunions/me`: private reunion history.\n- `GET /success-stories`: anonymous, curated stories visible only after both participants consent and an administrator approves.\n- `GET/POST /reunions/{id}/story-consent`: participants independently review, grant, or withdraw consent for a public story.\n- `/admin/success-stories`: administrator-only moderation queue and approval/rejection.
 - `POST /reports`, `GET /reports/me`: listing abuse reports.
 - `/admin/*`: administrator overview, user controls, claim/report review, item visibility, and audit logs.
 
@@ -228,3 +228,12 @@ After a claim is approved and a conversation is open, each participant may indep
 Identity documents are stored separately from claim evidence in private storage. A participant can see only their own submission status; neither participant can view or download the other's document. Only administrator accounts can list, download, and review identity documents. Uploads are limited to 10 MB and PDF/JPEG/PNG/WebP, checked against file signatures, and passed through the configured malware scanner. If malware scanning is required but unavailable, uploads fail closed.
 
 A moderator's review is a limited document review, not proof of ownership or a guarantee that an identity document is genuine. Do not upload more personal information than necessary. Reviewed documents are eligible for deletion 30 days after review; administrators must run the retention cleanup endpoint, so automatic scheduled deletion is not yet configured. Pending documents are not automatically deleted. Configure a recurring cleanup before using this workflow in production, and publish a privacy notice that explains this retention policy.
+
+
+## Public success stories: consent and privacy rules
+
+A completed handover does not automatically become a public story. Each participant must independently opt in through the authenticated consent endpoint. Either participant can withdraw at any time; withdrawal immediately removes the story from the public feed, clears its public copy, and requires a fresh moderation decision before any later republication. Administrators cannot approve a story unless both current consent records exist.
+
+Administrators write and approve the public title and summary. The public API returns only the curated title, summary, story ID, and reunion completion date. It deliberately excludes participant names and IDs, item names and descriptions, exact handover locations, contact details, identity documents, and private ownership evidence. Admin moderation metadata is available only through admin-protected routes. Consent to share a story is separate from identity-document review and does not establish ownership or verify document authenticity.
+
+The participant consent and admin moderation interfaces, public landing-page presentation, and end-to-end browser coverage are still required before this feature is considered complete or production-ready.
