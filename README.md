@@ -236,4 +236,4 @@ A completed handover does not automatically become a public story. Each particip
 
 Administrators write and approve the public title and summary. The public API returns only the curated title, summary, story ID, and reunion completion date. It deliberately excludes participant names and IDs, item names and descriptions, exact handover locations, contact details, identity documents, and private ownership evidence. Admin moderation metadata is available only through admin-protected routes. Consent to share a story is separate from identity-document review and does not establish ownership or verify document authenticity.
 
-The participant consent and admin moderation interfaces, public landing-page presentation, and end-to-end browser coverage are still required before this feature is considered complete or production-ready.
+The public landing-page presentation, participant consent controls, and admin moderation interface are now included. End-to-end browser coverage, a privacy notice review, and a production retention/withdrawal operational procedure are still required before this feature is considered complete or production-ready.
