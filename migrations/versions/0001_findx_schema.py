@@ -40,7 +40,7 @@ def upgrade() -> None:
     # must be created by their own migration, not eagerly by the metadata snapshot.
     baseline_tables = [
         table for table in Base.metadata.sorted_tables
-        if table.name != "participant_identity_documents"
+        if table.name not in {"participant_identity_documents", "success_stories"}
     ]
     Base.metadata.create_all(bind=bind, tables=baseline_tables)
 
