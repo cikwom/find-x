@@ -11,8 +11,9 @@ from app.models.message import ConversationMessage
 from app.models.notification import Notification
 from app.models.reunion import Reunion
 from app.models.user import User
+from app.models.success_story import SuccessStory
 
 __all__ = [
     "AbuseReport", "AuditLog", "Claim", "ClaimEvidence", "Conversation", "ConversationMessage",
-    "EmailActionToken", "ParticipantIdentityDocument", "Item", "ItemMedia", "Notification", "Reunion", "User",
+    "EmailActionToken", "ParticipantIdentityDocument", "Item", "ItemMedia", "Notification", "Reunion", "SuccessStory", "User",
 ]
