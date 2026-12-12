@@ -40,7 +40,7 @@ Users can report suspicious or inappropriate listings. Administrators can review
 6. Secure messaging and safe handover — complete.
 7. User profiles, notifications, and successful reunions — complete.
 8. Admin dashboard API, moderation, and audit controls — complete; a full admin workspace and further security hardening remain future improvements.
-9. Frontend, migrations, integration tests, and deployment readiness — complete; production hardening continues.\n10. Public success stories — backend consent, withdrawal, and admin moderation foundation implemented; public landing-page and participant/admin interfaces remain in progress.
+9. Frontend, migrations, integration tests, and deployment readiness — complete; production hardening continues.\n10. Public success stories — backend consent, withdrawal, public feed, participant controls, admin moderation, and API tests implemented; end-to-end browser coverage and operational privacy review remain.
 
 ## Technology
 
