@@ -8,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 from app.auth import get_db as get_auth_db
 from app.database import Base
 from app.main import app
+from app.routers.items import get_db as get_items_db
 from app.models.user import User
 
 engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
@@ -70,6 +71,7 @@ def test_story_requires_both_consents_and_admin_approval_and_hides_on_withdrawal
             db.close()
 
     app.dependency_overrides[get_auth_db] = override_get_db
+    app.dependency_overrides[get_items_db] = override_get_db
     try:
         with TestClient(app) as client:
             finder, claimant, reunion_id = make_reunion(client)
