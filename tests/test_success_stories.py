@@ -138,6 +138,7 @@ def test_admin_cannot_approve_without_mutual_consent():
             db.close()
 
     app.dependency_overrides[get_auth_db] = override_get_db
+    app.dependency_overrides[get_items_db] = override_get_db
     try:
         with TestClient(app) as client:
             finder, claimant, reunion_id = make_reunion(client)
