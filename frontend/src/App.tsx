@@ -695,16 +695,6 @@ function App() {
           })}</div> : <div className="empty-state"><h3>No completed reunions yet</h3><p>After a successful handover, you can decide whether to share an anonymous success story.</p></div>}
         </section>}
 
-
-        {tab === "reunions" && <section className="workspace">
-          <div className="workspace-heading"><span className="eyebrow">Your choice, always</span><h1>Reunions & stories</h1><p>Sharing a public story is optional and separate from returning an item. Your identity and private details are never included.</p></div>
-          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : myReunions.length ? <div className="simple-list">{myReunions.map((reunion) => {
-            const consent = storyConsents[reunion.id];
-            const myConsent = consent && (user.id === reunion.finder_id ? consent.finder_consented : consent.claimant_consented);
-            return <article key={reunion.id}><div className="claim-card-content"><strong>{reunion.item_name}</strong><p>Returned on {new Date(reunion.completed_at).toLocaleDateString()}</p><small>Finder consent: {consent?.finder_consented ? "Yes" : "Not yet"} · Recipient consent: {consent?.claimant_consented ? "Yes" : "Not yet"} · Review: {consent?.status || "Loading"}</small><p>Only an anonymous, moderator-written summary can ever be shown publicly.</p></div><div className="claim-decision-actions">{consent && <button className={myConsent ? "button button-outline" : "button button-dark"} onClick={() => updateStoryConsent(reunion.id, !myConsent)}>{myConsent ? "Withdraw my consent" : "I agree to share anonymously"}</button>}</div></article>;
-          })}</div> : <div className="empty-state"><h3>No completed reunions yet</h3><p>After a successful handover, you can decide whether to share an anonymous success story.</p></div>}
-        </section>}
-
         {tab === "notifications" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Stay in the loop</span><h1>Notifications</h1><p>Updates about claims, messages and successful reunions.</p></div>
           {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : <><button className="button button-outline" onClick={markAllRead}>Mark all as read</button><div className="simple-list">{notifications.map((row) => <article key={row.id}><div><strong>{row.title}</strong><p>{row.body}</p><small>{new Date(row.created_at).toLocaleString()}</small></div><span className={row.is_read ? "status-pill" : "status-pill unread"}>{row.is_read ? "Read" : "New"}</span></article>)}</div></>}
         </section>}
