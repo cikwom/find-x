@@ -89,6 +89,11 @@ function App() {
   const [profileName, setProfileName] = useState("");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
+  const [successStories, setSuccessStories] = useState<PublicSuccessStory[]>([]);
+  const [myReunions, setMyReunions] = useState<Reunion[]>([]);
+  const [storyConsents, setStoryConsents] = useState<Record<number, StoryConsent>>({});
+  const [adminStories, setAdminStories] = useState<AdminStory[]>([]);
+  const [storyDrafts, setStoryDrafts] = useState<Record<number, { title: string; summary: string }>>({});
 
   async function loadClaimEvidence(claimIds: number[]) {
     const entries = await Promise.all(claimIds.map(async (claimId) => {
@@ -169,7 +174,7 @@ function App() {
       window.history.replaceState({}, "", window.location.pathname);
     }
     if (passwordToken) { setResetToken(passwordToken); setAuthMode("reset"); window.history.replaceState({}, "", window.location.pathname); }
-    loadItems("", "found");
+    loadItems("", "found");\n    api<PublicSuccessStory[]>("/success-stories").then(setSuccessStories).catch(() => setSuccessStories([]));
     const token = sessionStorage.getItem("findx_token");
     if (token) {
       api<User>("/auth/me").then((profile) => {
@@ -206,7 +211,20 @@ function App() {
       api<{ items: Notice[] }>("/notifications/me").then((result) => setNotifications(result.items))
         .catch((err) => setError(err.message));
     }
-    if (tab === "admin") api<AdminOverview>("/admin/overview").then(setAdminOverview).catch((err) => setError(err.message));
+    if (tab === "reunions") {
+      api<Reunion[]>("/reunions/me").then(async (rows) => {
+        setMyReunions(rows);
+        const entries = await Promise.all(rows.map(async (row) => {
+          const consent = await api<StoryConsent>(`/reunions/${row.id}/story-consent`);
+          return [row.id, consent] as const;
+        }));
+        setStoryConsents(Object.fromEntries(entries));
+      }).catch((err) => setError(err.message));
+    }
+    if (tab === "admin") {
+      api<AdminOverview>("/admin/overview").then(setAdminOverview).catch((err) => setError(err.message));
+      api<AdminStory[]>("/admin/success-stories?story_status=pending").then(setAdminStories).catch((err) => setAdminStories([]));
+    }
   }, [tab, user]);
 
   useEffect(() => {
@@ -443,6 +461,40 @@ function App() {
     }
   }
 
+  async function updateStoryConsent(reunionId: number, consent: boolean) {
+    try {
+      const updated = await api<StoryConsent>(`/reunions/${reunionId}/story-consent`, {
+        method: "POST", body: JSON.stringify({ consent }),
+      });
+      setStoryConsents((current) => ({ ...current, [reunionId]: updated }));
+      setNotice(consent
+        ? "Your choice is saved. The story stays private until both people consent and an administrator approves it."
+        : "Your consent has been withdrawn. The story is no longer public.");
+      setSuccessStories(await api<PublicSuccessStory[]>("/success-stories"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update story consent.");
+    }
+  }
+
+  async function decideSuccessStory(storyId: number, decision: "approved" | "rejected") {
+    const draft = storyDrafts[storyId];
+    try {
+      await api(`/admin/success-stories/${storyId}/decision`, {
+        method: "POST",
+        body: JSON.stringify({
+          decision,
+          public_title: decision === "approved" ? draft?.title : null,
+          public_summary: decision === "approved" ? draft?.summary : null,
+        }),
+      });
+      setAdminStories((rows) => rows.filter((row) => row.id !== storyId));
+      setSuccessStories(await api<PublicSuccessStory[]>("/success-stories"));
+      setNotice(decision === "approved" ? "The anonymous story is now published." : "The story was rejected and remains private.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not review the success story.");
+    }
+  }
+
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
     try {
@@ -478,7 +530,7 @@ function App() {
 
   const tabs = [
     ["discover", "Discover"], ["report", "Report an item"], ["claims", "My claims"],
-    ["review", "Claims to review"], ["inbox", "Messages"], ["notifications", "Notifications"], ["profile", "Profile"], ["admin", "Admin"],
+    ["review", "Claims to review"], ["inbox", "Messages"], ["reunions", "Reunions & stories"], ["notifications", "Notifications"], ["profile", "Profile"], ["admin", "Admin"],
   ] as const;
 
   return (
@@ -610,6 +662,15 @@ function App() {
                 return <div className="handover-card"><strong>Plan a safe handover</strong><form onSubmit={proposeHandover}><input required minLength={5} value={handoverLocation} onChange={(e) => setHandoverLocation(e.target.value)} placeholder="Public handover location" /><input required type="datetime-local" value={handoverAt} onChange={(e) => setHandoverAt(e.target.value)} /><button className="button button-outline">Propose handover</button></form>{activeConversation.status === "handover_proposed" && <button className="text-action" onClick={confirmHandover}>Confirm item returned →</button>}</div>;
               })()}
             </> : <div className="empty-state"><h3>Choose a conversation</h3><p>Your private messages will appear here.</p></div>}</div></div>}
+        </section>}
+
+        {tab === "reunions" && <section className="workspace">
+          <div className="workspace-heading"><span className="eyebrow">Your choice, always</span><h1>Reunions & stories</h1><p>Sharing a public story is optional and separate from returning an item. Your identity and private details are never included.</p></div>
+          {!user ? <AuthPrompt onSignIn={() => setAuthMode("login")} /> : myReunions.length ? <div className="simple-list">{myReunions.map((reunion) => {
+            const consent = storyConsents[reunion.id];
+            const myConsent = consent && (conversations.some((row) => row.id && row.claimant_id === user.id) ? consent.claimant_consented : consent.finder_consented);
+            return <article key={reunion.id}><div className="claim-card-content"><strong>{reunion.item_name}</strong><p>Returned on {new Date(reunion.completed_at).toLocaleDateString()}</p><small>Finder consent: {consent?.finder_consented ? "Yes" : "Not yet"} · Recipient consent: {consent?.claimant_consented ? "Yes" : "Not yet"} · Review: {consent?.status || "Loading"}</small><p>Only an anonymous, moderator-written summary can ever be shown publicly.</p></div><div className="claim-decision-actions">{consent && <button className={myConsent ? "button button-outline" : "button button-dark"} onClick={() => updateStoryConsent(reunion.id, !myConsent)}>{myConsent ? "Withdraw my consent" : "I agree to share anonymously"}</button>}</div></article>;
+          })}</div> : <div className="empty-state"><h3>No completed reunions yet</h3><p>After a successful handover, you can decide whether to share an anonymous success story.</p></div>}
         </section>}
 
         {tab === "notifications" && <section className="workspace"><div className="workspace-heading"><span className="eyebrow">Stay in the loop</span><h1>Notifications</h1><p>Updates about claims, messages and successful reunions.</p></div>
