@@ -78,4 +78,87 @@ describe("Find-X home", () => {
     expect(screen.getByLabelText(/^password/i)).toBeInTheDocument();
   });
 
+
+  it("shows approved success stories to visitors without an account", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/success-stories")) return { ok: true, json: async () => [{
+        id: 3, title: "A backpack finds its way home",
+        summary: "Two community members completed a safe return through Find-X.",
+        completed_at: "2026-12-10T10:00:00Z",
+      }] };
+      return { ok: true, json: async () => ({ items: [], total: 0, limit: 20, offset: 0 }) };
+    }));
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "A backpack finds its way home" })).toBeInTheDocument();
+    expect(screen.getByText(/Shared with mutual consent/i)).toBeInTheDocument();
+  });
+
+  it("lets a reunion participant independently opt in and withdraw consent", async () => {
+    sessionStorage.setItem("findx_token", "participant-token");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/auth/me")) return { ok: true, json: async () => ({
+        id: 12, email: "participant@example.test", display_name: "Participant",
+        in_app_notifications_enabled: true, email_verified: true,
+      }) };
+      if (url.includes("/reunions/me")) return { ok: true, json: async () => [{
+        id: 41, item_name: "Umbrella", finder_id: 12, claimant_id: 15, completed_at: "2026-12-10T10:00:00Z",
+      }] };
+      if (url.includes("/story-consent") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        return { ok: true, json: async () => ({
+          reunion_id: 41, finder_consented: body.consent, claimant_consented: false,
+          status: body.consent ? "pending" : "withdrawn",
+        }) };
+      }
+      if (url.includes("/story-consent")) return { ok: true, json: async () => ({
+        reunion_id: 41, finder_consented: false, claimant_consented: false, status: "pending",
+      }) };
+      if (url.includes("/success-stories")) return { ok: true, json: async () => [] };
+      if (url.includes("/items?")) return { ok: true, json: async () => ({ items: [], total: 0, limit: 50, offset: 0 }) };
+      return { ok: true, json: async () => [] };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText("Your space"), { target: { value: "reunions" } });
+    expect(await screen.findByRole("heading", { name: "Reunions & stories" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /I agree to share anonymously/i }));
+    expect(await screen.findByRole("button", { name: /Withdraw my consent/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Withdraw my consent/i }));
+    expect(await screen.findByText(/Your consent has been withdrawn/i)).toBeInTheDocument();
+  });
+
+  it("requires an explicit privacy attestation before an admin can publish a story", async () => {
+    sessionStorage.setItem("findx_token", "admin-token");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth/me")) return { ok: true, json: async () => ({
+        id: 99, email: "moderator@example.test", display_name: "Moderator",
+        in_app_notifications_enabled: true, email_verified: true,
+      }) };
+      if (url.includes("/admin/overview")) return { ok: true, json: async () => ({
+        active_items: 0, hidden_items: 0, resolved_items: 0, pending_claims: 0,
+        pending_reports: 0, active_users: 2, suspended_users: 0,
+      }) };
+      if (url.includes("/admin/success-stories")) return { ok: true, json: async () => [{
+        id: 6, reunion_id: 41, finder_consented: true, claimant_consented: true,
+        status: "pending", item_name_for_moderation: "Umbrella", created_at: "2026-12-10T10:00:00Z",
+      }] };
+      if (url.includes("/success-stories")) return { ok: true, json: async () => [] };
+      if (url.includes("/items?")) return { ok: true, json: async () => ({ items: [], total: 0, limit: 50, offset: 0 }) };
+      return { ok: true, json: async () => [] };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText("Your space"), { target: { value: "admin" } });
+    expect(await screen.findByRole("heading", { name: "Success stories awaiting review" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Public title"), { target: { value: "A lost umbrella finds its way home" } });
+    fireEvent.change(screen.getByLabelText("Public summary"), { target: { value: "Two community members completed a safe return through Find-X. Both chose to share this anonymous story." } });
+    const publish = screen.getByRole("button", { name: /Approve & publish/i });
+    expect(publish).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/I have checked this story/i));
+    expect(publish).toBeEnabled();
+  });
+
 });
