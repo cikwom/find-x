@@ -97,7 +97,7 @@ function App() {
   const [myReunions, setMyReunions] = useState<Reunion[]>([]);
   const [storyConsents, setStoryConsents] = useState<Record<number, StoryConsent>>({});
   const [adminStories, setAdminStories] = useState<AdminStory[]>([]);
-  const [storyDrafts, setStoryDrafts] = useState<Record<number, { title: string; summary: string }>>({});
+  const [storyDrafts, setStoryDrafts] = useState<Record<number, { title: string; summary: string; privacyReviewed: boolean }>>({});
 
   async function loadClaimEvidence(claimIds: number[]) {
     const entries = await Promise.all(claimIds.map(async (claimId) => {
@@ -491,6 +491,7 @@ function App() {
           decision,
           public_title: decision === "approved" ? draft?.title : null,
           public_summary: decision === "approved" ? draft?.summary : null,
+          privacy_reviewed: decision === "approved" ? draft?.privacyReviewed === true : false,
         }),
       });
       setAdminStories((rows) => rows.filter((row) => row.id !== storyId));
@@ -709,9 +710,10 @@ function App() {
           {user && adminOverview && <section className="admin-story-review"><div className="section-heading"><div><span className="eyebrow">Mutual consent required</span><h2>Success stories awaiting review</h2><p>Only review a story after both participants have opted in.</p></div></div>
             {adminStories.length ? adminStories.map((story) => <article className="admin-story-card" key={story.id}>
               <div><strong>Reunion #{story.reunion_id}</strong><p>Item for moderator context: {story.item_name_for_moderation}</p><small>Finder consent: {story.finder_consented ? "Yes" : "No"} · Recipient consent: {story.claimant_consented ? "Yes" : "No"}</small></div>
-              <label>Public title<input value={storyDrafts[story.id]?.title || ""} onChange={(e) => setStoryDrafts((rows) => ({ ...rows, [story.id]: { title: e.target.value, summary: rows[story.id]?.summary || "" } }))} minLength={8} maxLength={120} placeholder="Use an anonymous, non-identifying title" /></label>
+              <label>Public title<input value={storyDrafts[story.id]?.title || ""} onChange={(e) => setStoryDrafts((rows) => ({ ...rows, [story.id]: { title: e.target.value, summary: rows[story.id]?.summary || "", privacyReviewed: rows[story.id]?.privacyReviewed || false } }))} minLength={8} maxLength={120} placeholder="Use an anonymous, non-identifying title" /></label>
               <label>Public summary<textarea value={storyDrafts[story.id]?.summary || ""} onChange={(e) => setStoryDrafts((rows) => ({ ...rows, [story.id]: { title: rows[story.id]?.title || "", summary: e.target.value } }))} minLength={30} maxLength={700} rows={3} placeholder="Remove names, exact places, contact details and private evidence." /></label>
-              <div className="claim-decision-actions"><button className="button button-dark" disabled={!story.finder_consented || !story.claimant_consented || (storyDrafts[story.id]?.title || "").length < 8 || (storyDrafts[story.id]?.summary || "").length < 30} onClick={() => decideSuccessStory(story.id, "approved")}>Approve & publish</button><button className="button button-outline" onClick={() => decideSuccessStory(story.id, "rejected")}>Reject</button></div>
+              <label className="story-privacy-attestation"><input type="checkbox" checked={storyDrafts[story.id]?.privacyReviewed || false} onChange={(e) => setStoryDrafts((rows) => ({ ...rows, [story.id]: { title: rows[story.id]?.title || "", summary: rows[story.id]?.summary || "", privacyReviewed: e.target.checked } }))} /> I have checked this story and confirm it contains no participant names, contact details, addresses, identity documents, or private ownership evidence.</label>
+              <div className="claim-decision-actions"><button className="button button-dark" disabled={!story.finder_consented || !story.claimant_consented || !storyDrafts[story.id]?.privacyReviewed || (storyDrafts[story.id]?.title || "").length < 8 || (storyDrafts[story.id]?.summary || "").length < 30} onClick={() => decideSuccessStory(story.id, "approved")}>Approve & publish</button><button className="button button-outline" onClick={() => decideSuccessStory(story.id, "rejected")}>Reject</button></div>
             </article>) : <div className="empty-state"><p>No success stories are awaiting review.</p></div>}
           </section>}
         </section>}
