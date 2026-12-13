@@ -103,14 +103,22 @@ def test_story_requires_both_consents_and_admin_approval_and_hides_on_withdrawal
             story_id = pending.json()[0]["id"]
             unsafe_copy = client.post(f"/admin/success-stories/{story_id}/decision", headers=admin, json={
                 "decision": "approved",
-                "public_title": "Call 08012345678 to return the watch",
-                "public_summary": "Contact finder@example.com or visit https://example.com for this private handover story.",
+                "public_title": "A watch finds its way home",
+                "public_summary": "This story includes a link https://example.com that must not be public.",
+                "privacy_reviewed": True,
             })
             assert unsafe_copy.status_code == 422
+            missing_attestation = client.post(f"/admin/success-stories/{story_id}/decision", headers=admin, json={
+                "decision": "approved",
+                "public_title": "A watch finds its way home",
+                "public_summary": "Two community members completed a safe return through Find-X. Both chose to share this anonymous story.",
+            })
+            assert missing_attestation.status_code == 422
             approved = client.post(f"/admin/success-stories/{story_id}/decision", headers=admin, json={
                 "decision": "approved",
                 "public_title": "A watch finds its way home",
                 "public_summary": "Two community members completed a safe return through Find-X. Both chose to share this anonymous story.",
+                "privacy_reviewed": True,
             })
             assert approved.status_code == 200
             public = client.get("/success-stories")
@@ -159,6 +167,7 @@ def test_admin_cannot_approve_without_mutual_consent():
                 "decision": "approved",
                 "public_title": "A returned item brings joy",
                 "public_summary": "A community member safely returned an item to its rightful owner through Find-X.",
+                "privacy_reviewed": True,
             })
             assert response.status_code == 409
             assert client.get("/success-stories").json() == []
