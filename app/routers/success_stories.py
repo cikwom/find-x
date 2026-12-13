@@ -210,7 +210,7 @@ def review_success_story(
         action=f"success_story_{payload.decision}",
         entity_type="success_story",
         entity_id=story.id,
-        details="Curated public story moderation decision; no participant document or evidence content recorded.",
+        details=f"Curated public story moderation decision. Privacy review attested: {payload.privacy_reviewed}. No participant document or evidence content recorded.",
     ))
     db.commit()
     return {"id": story.id, "status": story.status}
