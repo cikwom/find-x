@@ -32,6 +32,7 @@ class StoryReview(BaseModel):
     decision: Literal["approved", "rejected"]
     public_title: str | None = Field(default=None, min_length=8, max_length=120)
     public_summary: str | None = Field(default=None, min_length=30, max_length=700)
+    privacy_reviewed: bool = False
 
     @field_validator("public_title", "public_summary")
     @classmethod
@@ -39,7 +40,7 @@ class StoryReview(BaseModel):
         if value is None:
             return None
         value = value.strip()
-        sensitive_pattern = r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}|https?://|www\\.|(?<!\\d)(?:\\+?\\d[\\d\\s().-]{7,}\\d)(?!\\d)"
+        sensitive_pattern = r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|https?://|www\.|(?<!\d)(?:\+?\d[\d\s().-]{7,}\d)(?!\d)"
         if re.search(sensitive_pattern, value, re.IGNORECASE):
             raise ValueError("Public stories cannot contain phone numbers, email addresses, or web links.")
         return value
@@ -194,6 +195,8 @@ def review_success_story(
             raise HTTPException(status_code=409, detail="Both participants must consent before publication can be approved.")
         if not payload.public_title or not payload.public_summary:
             raise HTTPException(status_code=422, detail="Provide carefully reviewed public title and summary.")
+        if not payload.privacy_reviewed:
+            raise HTTPException(status_code=422, detail="Confirm that the story contains no identifying or sensitive information before publishing.")
         story.public_title = payload.public_title.strip()
         story.public_summary = payload.public_summary.strip()
     else:
