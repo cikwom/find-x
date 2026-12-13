@@ -469,7 +469,7 @@ footer small { font-size: 10px; }
 
 
 /* Dedicated, responsive account screens */
-.auth-page { min-height: 100vh; display: flex; flex-direction: column; background: var(--paper); }
+.auth-page { min-height: 100vh; display: flex; flex-direction: column; background: var(--sage); }
 .auth-page-header { width: 100%; max-width: 1440px; margin: 0 auto; padding: 22px clamp(20px, 6vw, 92px); display: flex; align-items: center; justify-content: space-between; }
 .auth-layout { flex: 1; width: min(1120px, calc(100% - 40px)); margin: 26px auto 56px; display: grid; grid-template-columns: .92fr 1.08fr; overflow: hidden; border: 1px solid var(--line); border-radius: 26px; background: var(--cream); box-shadow: 0 22px 70px rgba(39,68,45,.09); }
 .auth-welcome { position: relative; display: flex; flex-direction: column; justify-content: center; padding: clamp(30px,5vw,68px); overflow: hidden; background: linear-gradient(145deg,#e7eee1,#d4e2d0 65%,#c7d9c5); color: #294936; }
@@ -485,9 +485,9 @@ footer small { font-size: 10px; }
 .auth-description { margin: -5px 0 5px; color: var(--muted); font-size: 13px; line-height: 1.7; }
 .auth-form { display: grid; gap: 17px; margin-top: 4px; }
 .auth-form label { display: grid; gap: 8px; color: var(--forest); font-size: 12px; font-weight: 700; }
-.auth-form input { width: 100%; min-width: 0; padding: 14px 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--paper); color: var(--forest); outline-color: #8da88b; font: inherit; font-weight: 400; }
+.auth-form input { width: 100%; min-width: 0; padding: 14px 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--cream); color: var(--forest); outline-color: #8da88b; font: inherit; font-weight: 400; }
 .auth-form input:focus { border-color: #789b7a; box-shadow: 0 0 0 3px rgba(120,155,122,.14); }
-.auth-password-field { display: flex; align-items: center; gap: 8px; padding-right: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--paper); }
+.auth-password-field { display: flex; align-items: center; gap: 8px; padding-right: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--cream); }
 .auth-password-field input { border: 0; background: transparent; box-shadow: none !important; }
 .password-visibility { flex: 0 0 auto; border: 0; background: transparent; color: #55745a; font-size: 11px; font-weight: 750; }
 .auth-field-hint { color: var(--muted); font-size: 10px; font-weight: 400; }
