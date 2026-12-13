@@ -579,7 +579,7 @@ function App() {
             {error && <div className="alert alert-error" role="alert">{error}<button type="button" onClick={() => setError("")}>×</button></div>}
             {notice && <div className="alert alert-success" role="status">{notice}<button type="button" onClick={() => setNotice("")}>×</button></div>}
             <form className="auth-form" onSubmit={submitAuth}>
-              {authMode === "register" && <label>Full name<input required minLength={2} autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Enter your name" /></label>}
+              {authMode === "register" && <label>Your name<input required minLength={2} autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Enter your name" /></label>}
               {authMode !== "reset" && <label>Email address<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>}
               {(authMode === "login" || authMode === "register") && <label>Password
                 <span className="auth-password-field"><input required type={showPassword ? "text" : "password"} autoComplete={authMode === "register" ? "new-password" : "current-password"} minLength={authMode === "register" ? 10 : undefined} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={authMode === "register" ? "At least 10 characters" : "Enter your password"} /><button type="button" className="password-visibility" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? "Hide" : "Show"}</button></span>
