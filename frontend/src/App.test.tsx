@@ -19,13 +19,50 @@ describe("Find-X home", () => {
     expect(screen.getByRole("button", { name: /I lost something/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /I found something/i })).toBeInTheDocument();
   });
-  it("offers password recovery from the sign-in dialog", () => {
+  it("opens a dedicated sign-in page with password recovery", () => {
     render(<App />);
     fireEvent.click(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: /sign in/i }));
     fireEvent.click(screen.getByRole("button", { name: /forgot password/i }));
     expect(screen.getByRole("heading", { name: /reset your password/i })).toBeInTheDocument();
+    expect(screen.getByRole("main").querySelector(".auth-card")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /send reset link/i })).toBeInTheDocument();
   });
+  it("does not impose the registration password length on existing accounts", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) {
+        expect(new URLSearchParams(String(init?.body)).get("password")).toBe("short123");
+        return { ok: true, json: async () => ({ access_token: "signed-in-token" }) };
+      }
+      if (url.endsWith("/auth/me")) return { ok: true, json: async () => ({
+        id: 5, email: "member@example.test", display_name: "Member",
+        in_app_notifications_enabled: true, email_verified: true,
+      }) };
+      if (url.includes("/success-stories")) return { ok: true, json: async () => [] };
+      return { ok: true, json: async () => ({ items: [], total: 0, limit: 50, offset: 0 }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: /sign in/i }));
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "member@example.test" } });
+    fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: "short123" } });
+    expect(screen.getByRole("button", { name: /^sign in$/i })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+    expect(await screen.findByText(/you're signed in/i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/login", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("lets visitors show and hide their password on the sign-in page", () => {
+    render(<App />);
+    fireEvent.click(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: /sign in/i }));
+    const password = screen.getByLabelText(/^password/i) as HTMLInputElement;
+    expect(password.type).toBe("password");
+    fireEvent.click(screen.getByRole("button", { name: /show password/i }));
+    expect(password.type).toBe("text");
+    fireEvent.click(screen.getByRole("button", { name: /hide password/i }));
+    expect(password.type).toBe("password");
+  });
+
   it("opens the finder claim review workspace for a signed-in member", async () => {
     sessionStorage.setItem("findx_token", "test-token");
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
