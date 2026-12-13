@@ -108,6 +108,14 @@ def test_story_requires_both_consents_and_admin_approval_and_hides_on_withdrawal
                 "privacy_reviewed": True,
             })
             assert unsafe_copy.status_code == 422
+            for unsafe_summary in ("Reach user" + chr(64) + "example.test", "Call " + "080" + "1234" + "5678"):
+                contact_copy = client.post(f"/admin/success-stories/{story_id}/decision", headers=admin, json={
+                    "decision": "approved",
+                    "public_title": "A watch finds its way home",
+                    "public_summary": unsafe_summary,
+                    "privacy_reviewed": True,
+                })
+                assert contact_copy.status_code == 422
             missing_attestation = client.post(f"/admin/success-stories/{story_id}/decision", headers=admin, json={
                 "decision": "approved",
                 "public_title": "A watch finds its way home",
