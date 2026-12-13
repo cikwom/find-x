@@ -60,6 +60,7 @@ function App() {
   const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "reset" | "resend" | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -541,6 +542,62 @@ function App() {
     ["review", "Claims to review"], ["inbox", "Messages"], ["reunions", "Reunions & stories"], ["notifications", "Notifications"], ["profile", "Profile"], ["admin", "Admin"],
   ] as const;
 
+  if (!user && authMode) {
+    const title = authMode === "login" ? "Welcome back" : authMode === "register" ? "Create your account" : authMode === "forgot" ? "Reset your password" : authMode === "resend" ? "Verify your email" : "Choose a new password";
+    const description = authMode === "login"
+      ? "Sign in to manage your listings, claims and conversations."
+      : authMode === "register"
+        ? "Create a free account to report items and manage ownership claims."
+        : authMode === "forgot"
+          ? "Enter the email address linked to your account and we’ll send a reset link if an account exists."
+          : authMode === "resend"
+            ? "Enter your email address and we’ll send a fresh verification link if your account needs one."
+            : "Choose a new password for your Find-X account.";
+    return (
+      <div className="auth-page">
+        <header className="auth-page-header">
+          <a className="brand" href="/" onClick={(event) => { event.preventDefault(); setAuthMode(null); setError(""); setNotice(""); }} aria-label="Find-X home">
+            <span className="brand-mark">f</span><span>find<span className="brand-x">-x</span></span>
+          </a>
+          <button className="theme-toggle" type="button" onClick={() => setTheme((current) => current === "light" ? "dark" : "light")} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`} aria-pressed={theme === "dark"}>
+            <span aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span><span className="theme-toggle-label">{theme === "light" ? "Dark" : "Light"}</span>
+          </button>
+        </header>
+        <main className="auth-layout">
+          <aside className="auth-welcome" aria-label="About Find-X">
+            <span className="eyebrow">Find-X · Across Nigeria</span>
+            <div className="auth-art-mark" aria-hidden="true">f<span>✳</span></div>
+            <h2>Good things find their way home.</h2>
+            <p>A safer, simpler way for communities to reconnect people with the things they have lost.</p>
+            <div className="auth-trust-points"><span>✓ Browse public listings freely</span><span>✓ Keep ownership claims private</span><span>✓ Arrange safer reunions</span></div>
+          </aside>
+          <section className="auth-card" aria-labelledby="auth-title">
+            <button type="button" className="auth-back" onClick={() => { setAuthMode(null); setError(""); setNotice(""); }}>← Back to browsing</button>
+            <span className="eyebrow">{authMode === "login" ? "Your Find-X account" : authMode === "register" ? "Join the community" : "Account assistance"}</span>
+            <h1 id="auth-title">{title}</h1>
+            <p className="auth-description">{description}</p>
+            {error && <div className="alert alert-error" role="alert">{error}<button type="button" onClick={() => setError("")}>×</button></div>}
+            {notice && <div className="alert alert-success" role="status">{notice}<button type="button" onClick={() => setNotice("")}>×</button></div>}
+            <form className="auth-form" onSubmit={submitAuth}>
+              {authMode === "register" && <label>Full name<input required minLength={2} autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Enter your name" /></label>}
+              {authMode !== "reset" && <label>Email address<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>}
+              {(authMode === "login" || authMode === "register") && <label>Password
+                <span className="auth-password-field"><input required type={showPassword ? "text" : "password"} autoComplete={authMode === "register" ? "new-password" : "current-password"} minLength={authMode === "register" ? 10 : undefined} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={authMode === "register" ? "At least 10 characters" : "Enter your password"} /><button type="button" className="password-visibility" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? "Hide" : "Show"}</button></span>
+                {authMode === "register" && <small className="auth-field-hint">Use at least 10 characters for a stronger password.</small>}
+              </label>}
+              {authMode === "reset" && <label>New password<input required type={showPassword ? "text" : "password"} minLength={10} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="At least 10 characters" /></label>}
+              <button className="button button-dark button-large auth-submit" type="submit">{authMode === "login" ? "Sign in" : authMode === "register" ? "Create free account" : authMode === "forgot" ? "Send reset link" : authMode === "resend" ? "Send verification link" : "Save new password"}</button>
+            </form>
+            {authMode === "login" && <div className="auth-utility-links"><button type="button" onClick={() => { setError(""); setNotice(""); setAuthMode("forgot"); }}>Forgot password?</button><button type="button" onClick={() => { setError(""); setNotice(""); setAuthMode("resend"); }}>Resend verification email</button></div>}
+            <p className="auth-switch">{authMode === "register" ? "Already have an account?" : authMode === "login" ? "New to Find-X?" : "Remembered your password?"} <button type="button" onClick={() => { setError(""); setNotice(""); setShowPassword(false); setAuthMode(authMode === "register" || authMode === "forgot" || authMode === "resend" || authMode === "reset" ? "login" : "register"); }}>{authMode === "register" ? "Sign in" : authMode === "login" ? "Create an account" : "Back to sign in"}</button></p>
+            <p className="auth-free-note">Free to use. No NIN or paid verification required to create an account.</p>
+          </section>
+        </main>
+        <footer className="auth-footer"><div className="footer-flag" aria-label="Nigerian flag"><span></span><span></span><span></span></div><small>Find-X · Built for communities across Nigeria.</small></footer>
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -720,8 +777,6 @@ function App() {
       </main>
 
       <footer><span className="brand"><span className="brand-mark">f</span>find<span className="brand-x">-x</span></span><div className="footer-flag" aria-label="Nigerian flag"><span></span><span></span><span></span></div><p>Made for the moments when things find their way home.</p><small>Find-X · Built for communities across Nigeria.</small></footer>
-
-      {authMode && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setAuthMode(null)}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="modal-close" onClick={() => setAuthMode(null)} aria-label="Close">×</button><span className="eyebrow">Welcome to Find-X</span><h2 id="auth-title">{authMode === "login" ? "Good to have you back" : authMode === "register" ? "Create your account" : authMode === "forgot" ? "Reset your password" : authMode === "resend" ? "Resend verification" : "Choose a new password"}</h2><form onSubmit={submitAuth}>{authMode === "register" && <label>Your name<input required minLength={2} autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></label>}{authMode !== "reset" && <label>Email address<input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>}{(authMode === "login" || authMode === "register") && <label>Password<input required type="password" autoComplete={authMode === "register" ? "new-password" : "current-password"} minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} /></label>}{authMode === "reset" && <label>New password<input required type="password" minLength={10} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label>}<button className="button button-dark button-large">{authMode === "login" ? "Sign in" : authMode === "register" ? "Create account" : authMode === "forgot" ? "Send reset link" : authMode === "resend" ? "Send verification link" : "Save new password"}</button></form>{authMode === "login" && <><p className="switch-auth"><button onClick={() => setAuthMode("forgot")}>Forgot password?</button></p><p className="switch-auth"><button onClick={() => setAuthMode("resend")}>Resend verification email</button></p></>}<p className="switch-auth">{authMode === "register" ? "Already have an account?" : authMode === "login" ? "New to Find-X?" : "Remembered your password?"} <button onClick={() => setAuthMode("login")}>{authMode === "register" ? "Sign in" : "Back to sign in"}</button></p></section></div>}
 
       {selectedItem && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setSelectedItem(null)}><section className="modal-card listing-detail" role="dialog" aria-modal="true" aria-labelledby="listing-title"><button className="modal-close" onClick={() => setSelectedItem(null)} aria-label="Close">×</button><span className="eyebrow">{selectedItem.item_type === "lost" ? "Lost item" : "Found item"} · {selectedItem.category}</span><h2 id="listing-title">{selectedItem.name}</h2><p>{selectedItem.description}</p><dl><div><dt>Location</dt><dd>{selectedItem.location}</dd></div><div><dt>Date reported</dt><dd>{new Date(selectedItem.date_reported).toLocaleDateString()}</dd></div><div><dt>Listing type</dt><dd>{selectedItem.item_type === "lost" ? "Lost" : "Found"}</dd></div></dl>{selectedItem.item_type === "found" && <button className="button button-dark button-large" onClick={() => { const item = selectedItem; setSelectedItem(null); if (user) setClaimTarget(item); else setAuthMode("login"); }}>This might be mine</button>}</section></div>}
 

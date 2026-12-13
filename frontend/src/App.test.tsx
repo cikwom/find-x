@@ -19,11 +19,12 @@ describe("Find-X home", () => {
     expect(screen.getByRole("button", { name: /I lost something/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /I found something/i })).toBeInTheDocument();
   });
-  it("offers password recovery from the sign-in dialog", () => {
+  it("opens a dedicated sign-in page with password recovery", () => {
     render(<App />);
     fireEvent.click(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: /sign in/i }));
     fireEvent.click(screen.getByRole("button", { name: /forgot password/i }));
     expect(screen.getByRole("heading", { name: /reset your password/i })).toBeInTheDocument();
+    expect(screen.getByRole("main").querySelector(".auth-card")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /send reset link/i })).toBeInTheDocument();
   });
   it("opens the finder claim review workspace for a signed-in member", async () => {
