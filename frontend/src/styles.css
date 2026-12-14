@@ -606,3 +606,27 @@ footer small { font-size: 10px; }
 @media(max-width:900px){.hero{min-height:auto;padding:48px 0 35px;grid-template-columns:1fr 1fr;gap:16px}.home-hero-art{min-height:340px}.home-activity{grid-template-columns:1fr;gap:18px}.activity-footnote{grid-column:1}}
 @media(max-width:650px){.hero{grid-template-columns:1fr;padding:38px 0 28px;gap:4px}.hero h1{font-size:clamp(43px,12vw,58px);letter-spacing:-2.8px}.hero-copy>p{font-size:14px}.home-hero-art{min-height:300px;margin:0 -10px}.home-backpack{transform:scale(.84) rotate(-7deg)}.home-activity{padding:22px 17px 16px}.home-activity-stats{gap:7px}.home-activity-stats article{padding:11px 9px}.home-activity-stats strong{font-size:22px}.home-activity-stats small{font-size:9px}.home-proof-points{gap:8px 12px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){.home-backpack,.home-found-object{animation:none;transition:none}}
+
+
+/* Public discovery filters */
+.discovery-filters{display:grid;gap:12px;margin-bottom:26px;padding:16px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.48)}
+.discovery-filters .search-row{margin:0;flex-wrap:wrap}
+.discovery-filters .search-row select{min-height:46px;max-width:220px;flex:1}
+.discovery-filter-bottom{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.discovery-filter-bottom>label{display:grid;gap:6px;color:#718174;font-size:11px;font-weight:700}
+.discovery-filter-bottom input{min-height:42px;min-width:150px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--cream);color:var(--forest);font:inherit}
+.discovery-filter-actions{display:flex;gap:9px;margin-left:auto}
+.discovery-filter-actions button:disabled{cursor:wait;opacity:.65}
+:root[data-theme="dark"] .discovery-filters{background:rgba(255,255,255,.035);border-color:#405345}
+:root[data-theme="dark"] .discovery-filter-bottom>label{color:#c3d7c6}
+:root[data-theme="dark"] .discovery-filter-bottom input{background:#1d3022;border-color:#405345;color:#e1eee2}
+@media(max-width:700px){
+  .discovery-filters{padding:12px}
+  .discovery-filters .search-row{display:grid;grid-template-columns:1fr 1fr}
+  .discovery-filters .search-box{grid-column:1/-1;min-height:45px}
+  .discovery-filters .search-row select{max-width:none;width:100%;min-height:43px}
+  .discovery-filter-bottom{display:grid;grid-template-columns:1fr 1fr}
+  .discovery-filter-bottom input{width:100%;min-width:0}
+  .discovery-filter-actions{grid-column:1/-1;margin:0}
+  .discovery-filter-actions button{flex:1;padding:11px 9px;font-size:11px}
+}
