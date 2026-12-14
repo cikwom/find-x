@@ -198,4 +198,41 @@ describe("Find-X home", () => {
     expect(publish).toBeEnabled();
   });
 
+
+  it("shows real public activity totals and refreshes the account welcome panel", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/items/facets")) return { ok: true, json: async () => ({
+        total_active: 24, lost_count: 9, found_count: 15, categories: [], locations: [],
+      }) };
+      if (url.includes("/success-stories")) return { ok: true, json: async () => [] };
+      return { ok: true, json: async () => ({ items: [], total: 0, limit: 50, offset: 0 }) };
+    }));
+    render(<App />);
+    fireEvent.click(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: /sign in/i }));
+    expect(await screen.findByText("24")).toBeInTheDocument();
+    expect(screen.getByText("9")).toBeInTheDocument();
+    expect(screen.getByText("15")).toBeInTheDocument();
+    expect(screen.getByText(/Updated every minute/i)).toBeInTheDocument();
+  });
+
+  it("provides accessible controls to move between approved anonymous stories", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/success-stories")) return { ok: true, json: async () => [
+        { id: 1, title: "A bag makes its way home", summary: "Two people agreed to share this anonymous reunion with the community.", completed_at: "2026-12-10T10:00:00Z" },
+        { id: 2, title: "A phone is safely returned", summary: "A community member helped return a phone after both people consented.", completed_at: "2026-12-11T10:00:00Z" },
+      ] };
+      if (url.includes("/items/facets")) return { ok: true, json: async () => ({ total_active: 0, lost_count: 0, found_count: 0, categories: [], locations: [] }) };
+      return { ok: true, json: async () => ({ items: [], total: 0, limit: 50, offset: 0 }) };
+    }));
+    render(<App />);
+    fireEvent.click(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: /sign in/i }));
+    expect(await screen.findByText("A bag makes its way home")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /next success story/i }));
+    expect(await screen.findByText("A phone is safely returned")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /previous success story/i }));
+    expect(await screen.findByText("A bag makes its way home")).toBeInTheDocument();
+  });
+
 });

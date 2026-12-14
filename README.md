@@ -242,3 +242,15 @@ The public landing-page presentation, participant consent controls, admin modera
 ## Sign-in experience checkpoint
 
 The account entry flow now uses a dedicated, responsive sign-in and registration screen rather than a modal over the public landing page. It includes email/password fields, show/hide password, password recovery and verification links, clear inline feedback, and a return-to-browsing action. The 10-character minimum applies to new registrations and password resets, not existing-account sign-in. Registration remains independent of listing or claim creation. No NIN or paid identity-verification service is required to create an account.
+
+
+## Find-X priority programme: lively welcome and account experience
+
+The next priority phase is the four-part public-facing experience, integrated into the existing website without paid services or new infrastructure:
+
+1. **Welcome and visual identity:** a memorable “Lost something? Let’s bring it home” experience with a responsive, nature-inspired illustration and Nigerian identity.
+2. **Live platform activity:** display real counts from the existing public `GET /items/facets` endpoint. Never use fabricated statistics; show a neutral loading/empty state when the API is unavailable.
+3. **Consent-based success stories:** surface only stories returned by `GET /success-stories`, which already requires both participants' consent and administrator approval. Keep stories anonymous and provide accessible navigation when multiple stories exist.
+4. **Interactive polish:** preserve light/dark mode, add subtle motion that respects reduced-motion preferences, accessible story controls, clear authentication feedback and a disabled/loading sign-in state.
+
+The full platform end-to-end test programme is intentionally deferred until this priority experience has been implemented and merged. After the phase is merged, test the public and authenticated journeys, including registration, login, recovery, listings, claims, private identity documents, owner consent, and success-story consent/withdrawal. No production deployment is implied by a GitHub merge.
