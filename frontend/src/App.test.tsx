@@ -250,4 +250,34 @@ describe("Find-X home", () => {
     expect(screen.getByText(/Real activity from public Find-X listings/i)).toBeInTheDocument();
   });
 
+
+  it("filters public listings by category, location and date without signing in", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/items/facets")) return { ok: true, json: async () => ({
+        total_active: 2, lost_count: 0, found_count: 2,
+        categories: [{ value: "Documents", count: 2 }],
+        locations: [{ value: "Wuse 2, Abuja", count: 2 }],
+      }) };
+      if (url.includes("/items?") && url.includes("category=Documents")) return { ok: true, json: async () => ({
+        items: [{ id: 27, name: "Blue document folder", description: "Found near a public library.", category: "Documents", location: "Wuse 2, Abuja", date_reported: "2026-12-04", item_type: "found", status: "active" }],
+        total: 1, limit: 50, offset: 0,
+      }) };
+      if (url.includes("/success-stories")) return { ok: true, json: async () => [] };
+      return { ok: true, json: async () => ({ items: [], total: 0, limit: 50, offset: 0 }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText("Filter by category"), { target: { value: "Documents" } });
+    fireEvent.change(screen.getByLabelText("Filter by location"), { target: { value: "Wuse 2, Abuja" } });
+    fireEvent.change(screen.getByLabelText("Date from"), { target: { value: "2026-12-01" } });
+    fireEvent.change(screen.getByLabelText("Date to"), { target: { value: "2026-12-10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByRole("heading", { name: "Blue document folder" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => {
+      const url = String(input);
+      return url.includes("category=Documents") && url.includes("location=") && url.includes("date_from=2026-12-01") && url.includes("date_to=2026-12-10");
+    })).toBe(true);
+  });
+
 });
