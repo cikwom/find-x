@@ -21,6 +21,7 @@ type AdminOverview = {
 };
 type PublicSuccessStory = { id: number; title: string; summary: string; completed_at: string };
 type PublicActivity = { total_active: number; lost_count: number; found_count: number };
+type DiscoveryFacets = PublicActivity & { categories: { value: string; count: number }[]; locations: { value: string; count: number }[] };
 type Reunion = { id: number; item_name: string; finder_id: number; claimant_id: number; completed_at: string };
 type StoryConsent = { reunion_id: number; finder_consented: boolean; claimant_consented: boolean; status: string };
 type AdminStory = { id: number; reunion_id: number; finder_consented: boolean; claimant_consented: boolean; status: string; item_name_for_moderation: string; created_at: string };
@@ -58,6 +59,12 @@ function App() {
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState("");
   const [itemType, setItemType] = useState("found");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [discoveryFacets, setDiscoveryFacets] = useState<DiscoveryFacets>({ total_active: 0, lost_count: 0, found_count: 0, categories: [], locations: [] });
+  const [loadingItems, setLoadingItems] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "reset" | "resend" | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -156,16 +163,24 @@ function App() {
     }
   }
 
-  async function loadItems(search = query, type = itemType) {
+  async function loadItems(search = query, type = itemType, categoryValue = categoryFilter, locationValue = locationFilter, from = dateFrom, to = dateTo) {
+    setLoadingItems(true);
+    setError("");
     try {
       const params = new URLSearchParams({ limit: "50", sort_by: "date_reported", sort_order: "desc" });
       if (search.trim()) params.set("q", search.trim());
       if (type !== "all") params.set("item_type", type);
+      if (categoryValue.trim()) params.set("category", categoryValue.trim());
+      if (locationValue.trim()) params.set("location", locationValue.trim());
+      if (from) params.set("date_from", from);
+      if (to) params.set("date_to", to);
       const result = await api<ItemList>(`/items?${params.toString()}`);
       setItems(result.items);
       setTotal(result.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load listings.");
+    } finally {
+      setLoadingItems(false);
     }
   }
 
@@ -203,8 +218,9 @@ function App() {
   useEffect(() => {
     let active = true;
     const refreshActivity = () => {
-      api<PublicActivity>("/items/facets").then((stats) => {
+      api<DiscoveryFacets>("/items/facets").then((stats) => {
         if (!active) return;
+        setDiscoveryFacets({ ...stats, categories: Array.isArray(stats.categories) ? stats.categories : [], locations: Array.isArray(stats.locations) ? stats.locations : [] });
         setPublicActivity({ total_active: Number(stats.total_active) || 0, lost_count: Number(stats.lost_count) || 0, found_count: Number(stats.found_count) || 0 });
         setActivityAvailable(true);
         setActivityLoaded(true);
@@ -713,12 +729,24 @@ function App() {
               <div><span className="eyebrow">Community listings</span><h2>Explore the latest finds</h2><p>{total} active public listings</p></div>
               <button className="button button-outline" onClick={() => { setTab("report"); setAuthMode(null); }}>＋ Add a listing</button>
             </div>
-            <div className="search-row">
-              <label className="search-box"><span>⌕</span><input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadItems()} placeholder="Search items, places or descriptions" /></label>
-              <select value={itemType} onChange={(e) => { setItemType(e.target.value); loadItems(query, e.target.value); }} aria-label="Listing type">
-                <option value="found">Found items</option><option value="lost">Lost items</option><option value="all">All listings</option>
-              </select>
-              <button className="button button-dark" onClick={() => loadItems()}>Search</button>
+            <div className="discovery-filters" aria-label="Filter public listings">
+              <div className="search-row">
+                <label className="search-box"><span aria-hidden="true">⌕</span><input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadItems()} placeholder="Search items, places or descriptions" aria-label="Search listings" /></label>
+                <select value={itemType} onChange={(e) => setItemType(e.target.value)} aria-label="Listing type">
+                  <option value="found">Found items</option><option value="lost">Lost items</option><option value="all">All listings</option>
+                </select>
+                <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label="Filter by category">
+                  <option value="">All categories</option>{discoveryFacets.categories.map((entry) => <option key={entry.value} value={entry.value}>{entry.value} ({entry.count})</option>)}
+                </select>
+                <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} aria-label="Filter by location">
+                  <option value="">All locations</option>{discoveryFacets.locations.map((entry) => <option key={entry.value} value={entry.value}>{entry.value} ({entry.count})</option>)}
+                </select>
+              </div>
+              <div className="discovery-filter-bottom">
+                <label>From <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} aria-label="Date from" /></label>
+                <label>To <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} aria-label="Date to" /></label>
+                <div className="discovery-filter-actions"><button className="button button-dark" onClick={() => loadItems() } disabled={loadingItems}>{loadingItems ? "Searching…" : "Apply filters"}</button><button className="button button-outline" onClick={() => { setQuery(""); setItemType("found"); setCategoryFilter(""); setLocationFilter(""); setDateFrom(""); setDateTo(""); loadItems("", "found", "", "", "", ""); }} disabled={loadingItems}>Clear filters</button></div>
+              </div>
             </div>
             <div className="item-grid">
               {items.map((item) => <article className="item-card" key={item.id}>
@@ -731,7 +759,7 @@ function App() {
                   {item.item_type === "found" && <button className="text-action" onClick={() => user ? setClaimTarget(item) : setAuthMode("login")}>This might be mine <span>→</span></button>}
                 </div>
               </article>)}
-              {!items.length && <div className="empty-state"><span>✳</span><h3>No listings found just yet</h3><p>Try another search, or be the first to share a listing.</p></div>}
+              {!items.length && <div className="empty-state"><span>✳</span><h3>{loadingItems ? "Finding listings…" : "No listings match those filters"}</h3><p>{loadingItems ? "Please wait while we search public listings." : "Try changing your keywords, category, location or date range."}</p></div>}
             </div>
           </section>
 
