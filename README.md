@@ -254,3 +254,8 @@ The next priority phase is the four-part public-facing experience, integrated in
 4. **Interactive polish:** preserve light/dark mode, add subtle motion that respects reduced-motion preferences, accessible story controls, clear authentication feedback and a disabled/loading sign-in state.
 
 The full platform end-to-end test programme is intentionally deferred until this priority experience has been implemented and merged. After the phase is merged, test the public and authenticated journeys, including registration, login, recovery, listings, claims, private identity documents, owner consent, and success-story consent/withdrawal. No production deployment is implied by a GitHub merge.
+
+
+## Public landing page refresh checkpoint (2026-12-14)
+
+The lively welcome panel from PR #39 appears on the sign-in experience. The public landing page is a separate screen. This phase refreshes the public hero artwork and copy, adds real public listing totals from `GET /items/facets`, and preserves the existing anonymous success-story safeguards. If the activity API fails, the page shows an unavailable state rather than fabricated zero totals. The user intends to validate the pushed changes later; do not claim browser validation or production deployment until performed.

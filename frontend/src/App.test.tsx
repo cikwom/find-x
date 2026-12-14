@@ -235,4 +235,19 @@ describe("Find-X home", () => {
     expect(await screen.findByText("A bag makes its way home")).toBeInTheDocument();
   });
 
+
+  it("shows live community activity on the public landing page without signing in", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/items/facets")) return { ok: true, json: async () => ({ total_active: 31, lost_count: 12, found_count: 19, categories: [], locations: [] }) };
+      if (url.includes("/success-stories")) return { ok: true, json: async () => [] };
+      return { ok: true, json: async () => ({ items: [], total: 0, limit: 50, offset: 0 }) };
+    }));
+    render(<App />);
+    expect(await screen.findByText("31")).toBeInTheDocument();
+    expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByText("19")).toBeInTheDocument();
+    expect(screen.getByText(/Real activity from public Find-X listings/i)).toBeInTheDocument();
+  });
+
 });

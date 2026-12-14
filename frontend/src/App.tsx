@@ -98,6 +98,7 @@ function App() {
   const [successStories, setSuccessStories] = useState<PublicSuccessStory[]>([]);
   const [publicActivity, setPublicActivity] = useState<PublicActivity>({ total_active: 0, lost_count: 0, found_count: 0 });
   const [activityLoaded, setActivityLoaded] = useState(false);
+  const [activityAvailable, setActivityAvailable] = useState(false);
   const [activeStoryIndex, setActiveStoryIndex] = useState(0);
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [myReunions, setMyReunions] = useState<Reunion[]>([]);
@@ -205,8 +206,9 @@ function App() {
       api<PublicActivity>("/items/facets").then((stats) => {
         if (!active) return;
         setPublicActivity({ total_active: Number(stats.total_active) || 0, lost_count: Number(stats.lost_count) || 0, found_count: Number(stats.found_count) || 0 });
+        setActivityAvailable(true);
         setActivityLoaded(true);
-      }).catch(() => { if (active) setActivityLoaded(true); });
+      }).catch(() => { if (active) { setActivityAvailable(false); setActivityLoaded(true); } });
     };
     refreshActivity();
     const refreshTimer = window.setInterval(refreshActivity, 60000);
@@ -676,20 +678,34 @@ function App() {
         {tab === "discover" && <>
           <section className="hero">
             <div className="hero-copy">
-              <span className="eyebrow">For communities across Nigeria</span>
+              <span className="eyebrow home-eyebrow"><span className="eyebrow-pulse" /> A little help goes a long way · Nigeria</span>
               <h1>Lost something?<br /><em>Let’s bring it home.</em></h1>
-              <p>From Lagos to Kano, Abuja to Port Harcourt — find missing belongings, share something you found, and help your community reunite people with what matters.</p>
+              <p>From Lagos to Kano, Abuja to Port Harcourt, Find-X helps neighbours reconnect people with the things they value. Browse freely, share a find, and help something make its way home.</p>
               <div className="hero-actions">
                 <button className="button button-dark button-large" onClick={() => { setReportType("lost"); setTab("report"); setAuthMode(null); }}>I lost something</button>
                 <button className="button button-light button-large" onClick={() => { setReportType("found"); setTab("report"); setAuthMode(null); }}>I found something</button>
               </div>
               <div className="trust-note"><span>✳</span> Browse freely — no account needed to look around.</div>
+              <div className="home-proof-points"><span>✓ Public listings</span><span>✓ Private ownership claims</span><span>✓ Safer reunions</span></div>
             </div>
-            <div className="hero-art" aria-hidden="true">
-              <div className="art-orbit orbit-one"></div><div className="art-orbit orbit-two"></div>
-              <div className="art-card"><span className="art-spark">✳</span><span className="art-leaf">⌁</span><strong>Find it.<br />Share it.<br />Bring it home.</strong><small>Connecting people and communities across Nigeria.</small></div>
-              <span className="floating-dot dot-one"></span><span className="floating-dot dot-two"></span>
+            <div className="hero-art home-hero-art" aria-hidden="true">
+              <div className="home-art-halo home-art-halo-one" /><div className="home-art-halo home-art-halo-two" />
+              <div className="home-art-note home-note-top">A community that cares</div>
+              <div className="home-backpack"><span className="backpack-handle" /><span className="backpack-pocket" /><span className="backpack-badge">f</span></div>
+              <div className="home-found-object home-keys">⚿</div><div className="home-found-object home-phone">▯</div>
+              <div className="home-art-note home-note-bottom"><span>✳</span> Lost · Found · Reunited</div>
+              <span className="home-art-spark home-spark-one">✦</span><span className="home-art-spark home-spark-two">✳</span>
             </div>
+          </section>
+
+          <section className="home-activity" aria-label="Live Find-X community activity">
+            <div className="home-activity-intro"><span className="eyebrow">The community at work</span><h2>Every listing is a chance to help.</h2><p>Real activity from public Find-X listings, refreshed every minute.</p></div>
+            <div className="home-activity-stats">
+              <article><span className="activity-icon">⌕</span><strong>{activityLoaded && activityAvailable ? publicActivity.total_active.toLocaleString() : activityLoaded ? "—" : "…"}</strong><small>Active listings</small></article>
+              <article><span className="activity-icon activity-icon-gold">↗</span><strong>{activityLoaded && activityAvailable ? publicActivity.lost_count.toLocaleString() : activityLoaded ? "—" : "…"}</strong><small>Reported lost</small></article>
+              <article><span className="activity-icon activity-icon-soft">✓</span><strong>{activityLoaded && activityAvailable ? publicActivity.found_count.toLocaleString() : activityLoaded ? "—" : "…"}</strong><small>Items found</small></article>
+            </div>
+            <small className="activity-footnote">{activityLoaded && !activityAvailable ? "Live activity is temporarily unavailable. Please check back shortly." : "Live public totals · No estimated or made-up figures."}</small>
           </section>
 
           <section className="discovery-section">
