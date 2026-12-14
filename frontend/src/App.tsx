@@ -20,6 +20,7 @@ type AdminOverview = {
   pending_reports: number; active_users: number; suspended_users: number;
 };
 type PublicSuccessStory = { id: number; title: string; summary: string; completed_at: string };
+type PublicActivity = { total_active: number; lost_count: number; found_count: number };
 type Reunion = { id: number; item_name: string; finder_id: number; claimant_id: number; completed_at: string };
 type StoryConsent = { reunion_id: number; finder_consented: boolean; claimant_consented: boolean; status: string };
 type AdminStory = { id: number; reunion_id: number; finder_consented: boolean; claimant_consented: boolean; status: string; item_name_for_moderation: string; created_at: string };
@@ -95,6 +96,10 @@ function App() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
   const [successStories, setSuccessStories] = useState<PublicSuccessStory[]>([]);
+  const [publicActivity, setPublicActivity] = useState<PublicActivity>({ total_active: 0, lost_count: 0, found_count: 0 });
+  const [activityLoaded, setActivityLoaded] = useState(false);
+  const [activeStoryIndex, setActiveStoryIndex] = useState(0);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
   const [myReunions, setMyReunions] = useState<Reunion[]>([]);
   const [storyConsents, setStoryConsents] = useState<Record<number, StoryConsent>>({});
   const [adminStories, setAdminStories] = useState<AdminStory[]>([]);
@@ -181,6 +186,10 @@ function App() {
     if (passwordToken) { setResetToken(passwordToken); setAuthMode("reset"); window.history.replaceState({}, "", window.location.pathname); }
     loadItems("", "found");
     api<PublicSuccessStory[]>("/success-stories").then((rows) => setSuccessStories(Array.isArray(rows) ? rows : [])).catch(() => setSuccessStories([]));
+    api<PublicActivity>("/items/facets").then((stats) => {
+      setPublicActivity({ total_active: Number(stats.total_active) || 0, lost_count: Number(stats.lost_count) || 0, found_count: Number(stats.found_count) || 0 });
+      setActivityLoaded(true);
+    }).catch(() => setActivityLoaded(true));
     const token = sessionStorage.getItem("findx_token");
     if (token) {
       api<User>("/auth/me").then((profile) => {
@@ -253,6 +262,7 @@ function App() {
   async function submitAuth(event: FormEvent) {
     event.preventDefault();
     setError("");
+    setAuthSubmitting(true);
     try {
       if (authMode === "resend") {
         const result = await api<{ message: string }>("/auth/resend-verification", { method: "POST", body: JSON.stringify({ email }) });
@@ -302,6 +312,8 @@ function App() {
       setNotice("You're signed in. Welcome to Find-X.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not complete the account request.");
+    } finally {
+      setAuthSubmitting(false);
     }
   }
 
@@ -566,10 +578,36 @@ function App() {
         <main className="auth-layout">
           <aside className="auth-welcome" aria-label="About Find-X">
             <span className="eyebrow">Find-X · Across Nigeria</span>
-            <div className="auth-art-mark" aria-hidden="true">f<span>✳</span></div>
-            <h2>Good things find their way home.</h2>
-            <p>A safer, simpler way for communities to reconnect people with the things they have lost.</p>
-            <div className="auth-trust-points"><span>✓ Browse public listings freely</span><span>✓ Keep ownership claims private</span><span>✓ Arrange safer reunions</span></div>
+            <div className="auth-welcome-copy">
+              <h2>Lost something?<br /><em>Let’s bring it home.</em></h2>
+              <p>A little help from the community can make a big difference. Find what matters, return what belongs, and bring good things home.</p>
+            </div>
+            <div className="auth-illustration" aria-hidden="true">
+              <span className="auth-orbit auth-orbit-one"></span><span className="auth-orbit auth-orbit-two"></span>
+              <div className="auth-object auth-object-bag"><span>⌑</span></div>
+              <div className="auth-object auth-object-keys"><span>⚿</span></div>
+              <div className="auth-object auth-object-phone"><span>▯</span></div>
+              <span className="auth-illustration-spark spark-a">✳</span><span className="auth-illustration-spark spark-b">✦</span>
+              <span className="auth-illustration-caption">Lost. Found. Reunited.</span>
+            </div>
+            <div className="auth-live-panel" aria-label="Live public listing activity">
+              <div className="auth-live-heading"><span className="live-indicator"></span><strong>Community activity</strong><small>{activityLoaded ? "Live from Find-X" : "Loading activity…"}</small></div>
+              <div className="auth-live-stats">
+                <div><strong>{activityLoaded ? publicActivity.total_active.toLocaleString() : "—"}</strong><span>Active listings</span></div>
+                <div><strong>{activityLoaded ? publicActivity.lost_count.toLocaleString() : "—"}</strong><span>Reported lost</span></div>
+                <div><strong>{activityLoaded ? publicActivity.found_count.toLocaleString() : "—"}</strong><span>Items found</span></div>
+              </div>
+            </div>
+            <div className="auth-trust-points"><span>✓ Browse public listings freely</span><span>✓ Private ownership checks</span><span>✓ Safer, community-led reunions</span></div>
+            {successStories.length > 0 && <div className="auth-featured-story" aria-live="polite">
+              <div className="auth-featured-story-heading"><span>✳ A community reunion</span><span>{activeStoryIndex + 1} / {successStories.length}</span></div>
+              <strong>{successStories[activeStoryIndex % successStories.length].title}</strong>
+              <p>{successStories[activeStoryIndex % successStories.length].summary}</p>
+              <div className="auth-story-controls">
+                <small>Shared anonymously with mutual consent</small>
+                {successStories.length > 1 && <span><button type="button" aria-label="Previous success story" onClick={() => setActiveStoryIndex((index) => (index - 1 + successStories.length) % successStories.length)}>←</button><button type="button" aria-label="Next success story" onClick={() => setActiveStoryIndex((index) => (index + 1) % successStories.length)}>→</button></span>}
+              </div>
+            </div>}
           </aside>
           <section className="auth-card" aria-labelledby="auth-title">
             <button type="button" className="auth-back" onClick={() => { setAuthMode(null); setError(""); setNotice(""); }}>← Back to browsing</button>
@@ -586,7 +624,7 @@ function App() {
                 {authMode === "register" && <small className="auth-field-hint">Use at least 10 characters for a stronger password.</small>}
               </label>}
               {authMode === "reset" && <label>New password<input required type={showPassword ? "text" : "password"} minLength={10} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="At least 10 characters" /></label>}
-              <button className="button button-dark button-large auth-submit" type="submit">{authMode === "login" ? "Sign in" : authMode === "register" ? "Create free account" : authMode === "forgot" ? "Send reset link" : authMode === "resend" ? "Send verification link" : "Save new password"}</button>
+              <button className="button button-dark button-large auth-submit" type="submit" disabled={authSubmitting}>{authSubmitting ? "Please wait…" : authMode === "login" ? "Sign in" : authMode === "register" ? "Create free account" : authMode === "forgot" ? "Send reset link" : authMode === "resend" ? "Send verification link" : "Save new password"}</button>
             </form>
             {authMode === "login" && <div className="auth-utility-links"><button type="button" onClick={() => { setError(""); setNotice(""); setAuthMode("forgot"); }}>Forgot password?</button><button type="button" onClick={() => { setError(""); setNotice(""); setAuthMode("resend"); }}>Resend verification email</button></div>}
             <p className="auth-switch">{authMode === "register" ? "Already have an account?" : authMode === "login" ? "New to Find-X?" : "Remembered your password?"} <button type="button" onClick={() => { setError(""); setNotice(""); setShowPassword(false); setAuthMode(authMode === "register" || authMode === "forgot" || authMode === "resend" || authMode === "reset" ? "login" : "register"); }}>{authMode === "register" ? "Sign in" : authMode === "login" ? "Create an account" : "Back to sign in"}</button></p>
