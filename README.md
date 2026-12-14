@@ -259,3 +259,8 @@ The full platform end-to-end test programme is intentionally deferred until this
 ## Public landing page refresh checkpoint (2026-12-14)
 
 The lively welcome panel from PR #39 appears on the sign-in experience. The public landing page is a separate screen. This phase refreshes the public hero artwork and copy, adds real public listing totals from `GET /items/facets`, and preserves the existing anonymous success-story safeguards. If the activity API fails, the page shows an unavailable state rather than fabricated zero totals. The user intends to validate the pushed changes later; do not claim browser validation or production deployment until performed.
+
+
+## Public discovery filters checkpoint (2026-12-14)
+
+The public Browse page now exposes the existing item-search API filters for listing type, category, location, and date range. Category and location choices are populated from the public `/items/facets` endpoint; visitors can apply or clear filters without registering. Filtered empty states explain how to broaden a search, and controls reflow for mobile and dark mode. No new database migration, paid service, or backend endpoint is required. Automated frontend coverage verifies the anonymous filter request parameters. Hosted visual validation remains a separate step.
