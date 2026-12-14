@@ -602,7 +602,7 @@ function App() {
               <span className="auth-illustration-caption">Lost. Found. Reunited.</span>
             </div>
             <div className="auth-live-panel" aria-label="Live public listing activity">
-              <div className="auth-live-heading"><span className="live-indicator"></span><strong>Community activity</strong><small>{activityLoaded ? "Live from Find-X" : "Loading activity…"}</small></div>
+              <div className="auth-live-heading"><span className="live-indicator"></span><strong>Community activity</strong><small>{activityLoaded ? "Updated every minute" : "Loading activity…"}</small></div>
               <div className="auth-live-stats">
                 <div><strong>{activityLoaded ? publicActivity.total_active.toLocaleString() : "—"}</strong><span>Active listings</span></div>
                 <div><strong>{activityLoaded ? publicActivity.lost_count.toLocaleString() : "—"}</strong><span>Reported lost</span></div>
