@@ -186,10 +186,7 @@ function App() {
     if (passwordToken) { setResetToken(passwordToken); setAuthMode("reset"); window.history.replaceState({}, "", window.location.pathname); }
     loadItems("", "found");
     api<PublicSuccessStory[]>("/success-stories").then((rows) => setSuccessStories(Array.isArray(rows) ? rows : [])).catch(() => setSuccessStories([]));
-    api<PublicActivity>("/items/facets").then((stats) => {
-      setPublicActivity({ total_active: Number(stats.total_active) || 0, lost_count: Number(stats.lost_count) || 0, found_count: Number(stats.found_count) || 0 });
-      setActivityLoaded(true);
-    }).catch(() => setActivityLoaded(true));
+
     const token = sessionStorage.getItem("findx_token");
     if (token) {
       api<User>("/auth/me").then((profile) => {
@@ -200,6 +197,20 @@ function App() {
         sessionStorage.removeItem("findx_token");
       });
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const refreshActivity = () => {
+      api<PublicActivity>("/items/facets").then((stats) => {
+        if (!active) return;
+        setPublicActivity({ total_active: Number(stats.total_active) || 0, lost_count: Number(stats.lost_count) || 0, found_count: Number(stats.found_count) || 0 });
+        setActivityLoaded(true);
+      }).catch(() => { if (active) setActivityLoaded(true); });
+    };
+    refreshActivity();
+    const refreshTimer = window.setInterval(refreshActivity, 60000);
+    return () => { active = false; window.clearInterval(refreshTimer); };
   }, []);
 
   useEffect(() => {
