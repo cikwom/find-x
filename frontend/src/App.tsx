@@ -686,6 +686,7 @@ function App() {
                 <button className="button button-light button-large" onClick={() => { setReportType("found"); setTab("report"); setAuthMode(null); }}>I found something</button>
               </div>
               <div className="trust-note"><span>✳</span> Browse freely — no account needed to look around.</div>
+              <div className="home-proof-points"><span>✓ Public listings</span><span>✓ Private ownership claims</span><span>✓ Safer reunions</span></div>
             </div>
             <div className="hero-art home-hero-art" aria-hidden="true">
               <div className="home-art-halo home-art-halo-one" /><div className="home-art-halo home-art-halo-two" />
