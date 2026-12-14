@@ -676,9 +676,9 @@ function App() {
         {tab === "discover" && <>
           <section className="hero">
             <div className="hero-copy">
-              <span className="eyebrow">For communities across Nigeria</span>
+              <span className="eyebrow home-eyebrow"><span className="eyebrow-pulse" /> A little help goes a long way · Nigeria</span>
               <h1>Lost something?<br /><em>Let’s bring it home.</em></h1>
-              <p>From Lagos to Kano, Abuja to Port Harcourt — find missing belongings, share something you found, and help your community reunite people with what matters.</p>
+              <p>From Lagos to Kano, Abuja to Port Harcourt, Find-X helps neighbours reconnect people with the things they value. Browse freely, share a find, and help something make its way home.</p>
               <div className="hero-actions">
                 <button className="button button-dark button-large" onClick={() => { setReportType("lost"); setTab("report"); setAuthMode(null); }}>I lost something</button>
                 <button className="button button-light button-large" onClick={() => { setReportType("found"); setTab("report"); setAuthMode(null); }}>I found something</button>
