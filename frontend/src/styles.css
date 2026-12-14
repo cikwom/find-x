@@ -560,7 +560,7 @@ footer small { font-size: 10px; }
 :root[data-theme="dark"] .auth-trust-points { color:#c3d7c6; }
 @media (max-width: 900px) {
   .auth-layout { grid-template-columns:1fr; max-width:650px; }
-  .auth-welcome { padding:30px; }
+  .auth-welcome { display:flex; padding:30px; }
   .auth-illustration { min-height:175px; }
   .auth-card { max-width:none; }
 }
